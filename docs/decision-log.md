@@ -307,6 +307,37 @@ A composable taxonomy avoids rigid single-category classification while ensuring
 
 `D-008`, `D-009`
 
+### D-011: Lean Execution and Token Budget
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+Heavy regex test suites on documentation, repeated full-suite runs across multiple agents, and fragmented PRs inflated token and latency costs without adding proportional verification value.
+
+**Decision:**
+
+Match verification and orchestration weight to risk: use lightweight checks (`git diff --check` and concise diff review) for pure doc or Skill text edits, batch related low-risk edits into fewer PRs and workers, run full suites once in CI, reserve heavy TDD and adversarial review for high-risk executable code or gates, and enforce two-phase read-only planning before unlocking writes when the host lacks write-permission isolation.
+
+**Rationale:**
+
+Proportional verification preserves trust and gate rigor where risk is high while eliminating redundant token and CI overhead on low-risk changes.
+
+**Alternatives Considered:**
+
+- Keeping exhaustive regex-based doc tests and multi-agent full-suite reruns for all edits: rejected due to high token cost and brittle coupling to phrasing.
+
+**Consequences:**
+
+- Pure documentation checks stay minimal (`tests/test_docs_minimal.py`) and CI runs the full suite once per PR/push.
+- Hosts without write-permission isolation must separate read-only planning from write-enabled execution via explicit Human approval.
+
+**Related Decisions:**
+
+`D-007`, `D-008`, `D-010`
+
 ## 5. Proposed Decisions
 
 The following items have been proposed but have not received formal approval.
