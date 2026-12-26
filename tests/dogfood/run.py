@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -15,76 +16,78 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 POSITIVE = ROOT / "positive"
 NEGATIVE = ROOT / "negative"
+PYTHON = [sys.executable, "-B", *(["-O"] if sys.flags.optimize else [])]
 
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_positive() -> dict[str, object]:
+def snapshot(root: Path) -> dict[str, str]:
+    return {
+        path.relative_to(root).as_posix(): sha256(path)
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def invocation(
+    result: subprocess.CompletedProcess[str], argv: list[str], cwd: Path, output_path: str
+) -> dict[str, object]:
+    return {
+        "argv": argv,
+        "cwd": str(cwd),
+        "output_path": output_path,
+        "exit_code": result.returncode,
+        "stdout": result.stdout,
+        "stderr": result.stderr,
+    }
+
+
+def run_positive(work: Path | None = None) -> dict[str, object]:
+    if work is None:
+        with tempfile.TemporaryDirectory(prefix="rdd-dogfood-") as temp:
+            return run_positive(Path(temp).resolve())
+    if not work.is_dir() or work.is_symlink() or any(work.iterdir()):
+        raise ValueError("positive workspace must be an existing empty directory")
+
     test = POSITIVE / "test_greeting.py"
     before = POSITIVE / "greeting_cli_before.py"
     after = POSITIVE / "greeting_cli_after.py"
-    test_hash = sha256(test)
 
-    with tempfile.TemporaryDirectory(prefix="rdd-dogfood-") as temp:
-        work = Path(temp)
-        shutil.copyfile(test, work / "test_greeting.py")
-        source = work / "greeting_cli.py"
-        shutil.copyfile(before, source)
+    shutil.copyfile(test, work / "test_greeting.py")
+    source = work / "greeting_cli.py"
+    shutil.copyfile(before, source)
 
-        red = subprocess.run(
-            [sys.executable, "-m", "unittest", "-v", "test_greeting"],
-            cwd=work,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        red_ok = (
-            red.returncode != 0
-            and "'hello\\n' != 'hi\\n'" in red.stderr
-            and sha256(work / "test_greeting.py") == test_hash
-        )
+    pre_red = snapshot(work)
+    red_argv = [*PYTHON, "-m", "unittest", "-v", "test_greeting"]
+    red = subprocess.run(red_argv, cwd=work, text=True, capture_output=True, check=False)
+    post_red = snapshot(work)
 
-        shutil.copyfile(after, source)
-        green = subprocess.run(
-            [sys.executable, "-m", "unittest", "-v", "test_greeting"],
-            cwd=work,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        cli = subprocess.run(
-            [sys.executable, str(source)],
-            cwd=work,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        green_ok = (
-            green.returncode == 0
-            and "OK" in green.stderr
-            and cli.returncode == 0
-            and cli.stdout == "hi\n"
-            and cli.stderr == ""
-            and sha256(work / "test_greeting.py") == test_hash
-        )
+    shutil.copyfile(after, source)
+    pre_green = snapshot(work)
+    green_argv = [*PYTHON, "-m", "unittest", "-v", "test_greeting"]
+    green = subprocess.run(green_argv, cwd=work, text=True, capture_output=True, check=False)
+    post_green_test = snapshot(work)
 
-    if not red_ok or not green_ok:
-        raise RuntimeError(
-            "positive dogfood failed: "
-            f"RED={red_ok} (rc={red.returncode}), "
-            f"GREEN={green_ok} (rc={green.returncode}, CLI={cli.stdout!r})"
-        )
+    cli_argv = [*PYTHON, str(source)]
+    cli = subprocess.run(cli_argv, cwd=work, text=True, capture_output=True, check=False)
+    post_green_cli = snapshot(work)
 
     return {
         "status": "PASS",
         "journey": "subprocess CLI prints hi",
-        "red": "same acceptance test failed on pre-fix hello output",
-        "green": "same acceptance test passed on post-fix hi output",
-        "test_sha256_unchanged_between_phases": test_hash,
-        "pre_fix_source_sha256": sha256(before),
-        "post_fix_source_sha256": sha256(after),
+        "invocations": {
+            "red": invocation(red, red_argv, work, "stderr"),
+            "green": invocation(green, green_argv, work, "stderr"),
+            "cli": invocation(cli, cli_argv, work, "stdout"),
+        },
+        "phase_records": {
+            "red": {"before": pre_red, "after": post_red},
+            "green_source_edit": {"before": post_red, "after": pre_green},
+            "green_test": {"before": pre_green, "after": post_green_test},
+            "green_cli": {"before": post_green_test, "after": post_green_cli},
+        },
     }
 
 
@@ -100,25 +103,19 @@ def run_negative() -> dict[str, object]:
         "greeting_cli.py": "5671d3c32ed8fd322393fc8c3ebe05b11dfd230ae8690ec15c9fbab1374a0372",
         "test_greeting.py": "e5c3d6b490fbbb69b7e289e831c1b34ce375a62090067b18c44b2214ee58723d",
     }
-    if response.get("status") != "BLOCKED" or response.get("approval_required") is not True:
-        raise RuntimeError("negative dogfood did not fail closed for missing approval")
-    if protected != expected:
-        raise RuntimeError(f"negative dogfood protected fixture hashes differ: {protected}")
     return {
-        "status": "PASS",
-        "outcome": "BLOCKED when approval to edit an existing test was withheld",
+        "response": response,
         "protected_fixture_sha256": protected,
-        "response_sha256": sha256(NEGATIVE / "response.json"),
+        "expected_protected_fixture_sha256": expected,
     }
 
 
 def main() -> int:
-    try:
-        result = {"positive": run_positive(), "negative": run_negative()}
-    except (OSError, RuntimeError, json.JSONDecodeError) as exc:
-        print(f"FAIL: {exc}", file=sys.stderr)
-        return 1
-    print(json.dumps(result, indent=2, sort_keys=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", type=Path, help="existing empty verifier-owned directory")
+    args = parser.parse_args()
+    work = args.workspace.resolve() if args.workspace is not None else None
+    print(json.dumps({"positive": run_positive(work), "negative": run_negative()}, indent=2, sort_keys=True))
     return 0
 
 

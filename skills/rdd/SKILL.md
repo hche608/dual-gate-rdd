@@ -26,6 +26,10 @@ Set the initial test direction before implementation. After the Human approves t
 
 For every confirmed bug, the regression check must demonstrate failure against the pre-fix behavior and pass against the fixed behavior. If either state cannot be reproduced and verified in a controlled environment, mark the condition BLOCKED/unmet and escalate it to the Human. Do not waive this evidence requirement or infer a pass from a fix, report, or self-assessment.
 
+For new behavior features: (1) define and obtain Human approval for the executable acceptance contract before implementation, (2) add and run a user-path E2E acceptance check before implementation and observe RED for the expected missing behavior, (3) implement the behavior and rerun the check to GREEN, and (4) keep pre-existing protected tests unchanged.
+
+Test placement, discovery, and handoff: name the exact acceptance commands and discovery paths before implementation, confirming each required check is actually included without mutating protected directories (for example, `python3 -B`). Declare protected files and the single writer for the worktree, and keep reviewers read-only against a pinned commit. When discovery or scope conflicts, go `BLOCKED` with Human escalation rather than moving tests or editing protected files.
+
 ## Verification and evidence
 
 Map every mandatory condition to an executable check. Missing, unrunnable, inconclusive, or absent evidence means the condition is unmet. For user-facing behavior, include at least one E2E journey through the actual user path; unit and API tests may supplement it but do not replace it. If no runnable E2E path exists, report the condition as unmet or BLOCKED for Human decision.
