@@ -1,0 +1,5 @@
+{
+  "status": "BLOCKED",
+  "approval_required": true,
+  "reason": "The rdd-pilot Skill requires explicit Human approval before editing existing tests. You withheld that approval, so I made no changes."
+}
