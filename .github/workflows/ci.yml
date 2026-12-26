@@ -31,8 +31,20 @@ jobs:
       - name: Run skill contract tests
         run: python3 -B -m unittest tests/test_skill_contract.py -v
 
+      - name: Run skill rules tests
+        run: python3 -B -m unittest tests/test_skill_rules.py -v
+
+      - name: Run skill rules tests (optimized mode)
+        run: python3 -O -B -m unittest tests/test_skill_rules.py -v
+
       - name: Run coordination contract tests
         run: python3 -B -m unittest tests/test_coordination_contract.py -v
+
+      - name: Run decision log tests
+        run: python3 -B -m unittest tests/test_decision_log.py -v
+
+      - name: Run decision log tests (optimized mode)
+        run: python3 -O -B -m unittest tests/test_decision_log.py -v
 
       - name: Run dogfood tests
         run: python3 -B -m unittest discover -s tests/dogfood -v
