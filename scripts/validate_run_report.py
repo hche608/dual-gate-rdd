@@ -289,11 +289,10 @@ def validate_run_report(report: Any) -> list[str]:
     if not isinstance(report, dict):
         return ["Run report root must be a JSON object"]
     errors: list[str] = []
-    if "task_type" in report:
-        task_types = report["task_type"]
-        values = task_types if isinstance(task_types, list) else [task_types]
-        if not values or any(_normalize_task_type(value) is None for value in values):
-            errors.append("task_type must contain only recognized task types")
+    task_types = report.get("task_type")
+    values = task_types if isinstance(task_types, list) else [task_types]
+    if not values or any(_normalize_task_type(value) is None for value in values):
+        errors.append("task_type must be a non-empty recognized task type or list of task types")
     check_ids = _validate_checks(report, errors)
     _validate_mapping_and_artifact(report, check_ids, errors)
     _validate_changes(report, errors)
