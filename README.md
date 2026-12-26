@@ -56,7 +56,7 @@ Save the result as `run_report.json` using the [portable Run Report fields](skil
 `rdd` works standalone with no external dependencies; you can optionally pair it with:
 - [`ponytail`](https://github.com/DietrichGebert/ponytail) — Verify-phase quality and anti-bloat review.
 - [`Backlog.md`](https://github.com/MrLesk/Backlog.md) — Git-native task tracking for external users without Orca.
-- `brainstorming` / `grill-me` — Plan-phase exploration and assumption refinement.
+- `brainstorming` / `grill-me` — Plan-phase exploration ([`brainstorming`](https://github.com/obra/superpowers/tree/main/skills/brainstorming)) and assumption refinement ([`grill-me`](https://github.com/mattpocock/skills/tree/main/skills/productivity)).
 
 ## Feedback
 
