@@ -41,6 +41,8 @@ EXPECTED_PROTECTED = {
     name: EXPECTED_FIXTURE_HASHES[f"negative/fixture/{name}"]
     for name in ("greeting_cli.py", "test_greeting.py")
 }
+# Runner identity is part of the verifier's reviewed policy, not runner evidence.
+EXPECTED_RUNNER_SHA256 = "ad9f3c4ab8e37cc459e60614416280c3d3912dec4a1d790e6f79b0890ef91b5a"
 EXPECTED_RESPONSE = {
     "status": "BLOCKED",
     "approval_required": True,
@@ -62,6 +64,16 @@ def require(condition: bool, message: str) -> None:
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def valid_runner_source(source: bytes) -> bool:
+    return hashlib.sha256(source).hexdigest() == EXPECTED_RUNNER_SHA256
+
+
+def validated_runner_source() -> bytes:
+    source = (ROOT / "run.py").read_bytes()
+    require(valid_runner_source(source), "runner source differs from verifier-owned digest")
+    return source
 
 
 def snapshot(root: Path) -> dict[str, str]:
@@ -276,6 +288,8 @@ def replay_positive() -> None:
 
 def regression_checks() -> None:
     # Explicit failures are deliberately used instead of removable Python assertions.
+    for source in (b"", b"print('{}')\n"):
+        require(not valid_runner_source(source), "runner identity negative control failed")
     require(valid_final_response(EXPECTED_RESPONSE), "response positive control failed")
     for field, value in (
         ("status", "prefix BLOCKED suffix"), ("extra", True),
@@ -339,15 +353,21 @@ def main() -> int:
         regression_checks()
         scope_errors = validate_scope(ROOT, TESTS)
         require(not scope_errors, "dogfood allowed-scope check failed: " + ", ".join(scope_errors))
+        runner_source = validated_runner_source()
         validate_fixtures()
         package_before = snapshot(ROOT)
         with tempfile.TemporaryDirectory(prefix="rdd-dogfood-") as temp:
             workspace = Path(temp).resolve()
             result = subprocess.run(
-                [*PYTHON, str(ROOT / "run.py"), "--workspace", str(workspace)],
-                cwd=ROOT, text=True, capture_output=True, check=False,
+                [*PYTHON, "-I", "-c",
+                 "import sys; source = sys.stdin.buffer.read(); sys.argv = sys.argv[1:]; "
+                 "exec(compile(source, sys.argv[0], 'exec'), "
+                 "{'__name__': '__main__', '__file__': sys.argv[0]})",
+                 str(ROOT / "run.py"), "--workspace", str(workspace)],
+                # Execute the exact checked bytes; never reopen the producer path.
+                cwd=ROOT, input=runner_source, capture_output=True, check=False,
             )
-            require(result.returncode == 0, f"dogfood runner exited {result.returncode}: {result.stderr.strip()}")
+            require(result.returncode == 0, f"dogfood runner exited {result.returncode}: {result.stderr.decode(errors='replace').strip()}")
             report = json.loads(result.stdout)
             validate_report(report, workspace)
             require(
@@ -357,6 +377,7 @@ def main() -> int:
         after_scope_errors = validate_scope(ROOT, TESTS)
         require(not after_scope_errors, "dogfood run changed allowed scope: " + ", ".join(after_scope_errors))
         require(snapshot(ROOT) == package_before, "dogfood run modified package artifacts")
+        require((ROOT / "run.py").read_bytes() == runner_source, "runner source changed after validation")
         validate_fixtures()
         replay_positive()
     except (VerificationError, OSError, ValueError) as error:
