@@ -150,6 +150,28 @@ class ValidateRunReportCLITests(unittest.TestCase):
         result = self._run_with_report(make_valid_report())
         self.assertEqual(result.returncode, 0, msg=result.stderr)
 
+    def test_json_output_valid_and_invalid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            report_path = pathlib.Path(tmpdir) / "run_report.json"
+            report = make_valid_report()
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+
+            ok_res = run_cli("--json", str(report_path))
+            self.assertEqual(ok_res.returncode, 0, msg=ok_res.stderr)
+            self.assertEqual(
+                json.loads(ok_res.stdout),
+                {"ok": True, "report": str(report_path), "errors": []},
+            )
+
+            del report["approved_outcome"]
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            bad_res = run_cli("--json", str(report_path))
+            self.assertEqual(bad_res.returncode, 1)
+            payload = json.loads(bad_res.stdout)
+            self.assertFalse(payload["ok"])
+            self.assertEqual(payload["report"], str(report_path))
+            self.assertTrue(any("approved_outcome" in err for err in payload["errors"]))
+
     def test_valid_l3_report_cli_passes(self) -> None:
         result = self._run_with_report(make_valid_l3_report())
         self.assertEqual(result.returncode, 0, msg=result.stderr)

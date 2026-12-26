@@ -51,6 +51,8 @@ Example prompt: `Use rdd to fix the empty-input crash. Propose scope, risk, and 
 
 Save the result as `run_report.json` using the [portable Run Report fields](skills/rdd/SKILL.md#run-report); repository users can validate it with `python3 -B scripts/validate_run_report.py run_report.json` ([schema details](scripts/README.md#minimal-json-schema-fields)).
 
+External users without Orca can optionally pair `rdd` with a Git-native task board such as `Backlog.md` (not required).
+
 ## Feedback
 
 Tried Dual-Gate RDD on a real project? Share pilot reports, friction, or false-PASS findings via [GitHub Issues](https://github.com/hche608/dual-gate-rdd/issues/new/choose).

@@ -50,6 +50,8 @@ Put deterministic checks in CI/scripts. Keep independent reviewers diff-only and
 
 Persist check definitions, inputs, and observations in repository/reviewable artifacts (including CI-uploaded test/coverage artifacts and PR checks; solo-maintained repos need not commit historical JSONs or `CODEOWNERS`). In fresh worktrees, install project dependencies (e.g., `npm ci` / `uv sync`) before running checks to avoid false failures. Run checks against the exact evaluated artifact and record revision/identity, runner, command, observation, status, and limitations so a Human can rerun them. Producer evidence or exit codes alone do not prove an outcome; state the evidence-independence basis and shared assumptions. Use `BLOCKED` as a plain-English escalation cue; never turn missing or conflicting evidence into acceptance.
 
+For L2/L3 claim verification, consequence-ranked findings, and State-vs-History handoff checklists, follow `references/verify.md`.
+
 ## Run report
 
 - Outcome: `approved_outcome` and `approval_provenance` (non-empty string or object of non-empty strings; no self-approval); `outcome_to_check_mapping` lists `{outcome, check|checks}` referencing check IDs.
