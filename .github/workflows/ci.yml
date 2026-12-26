@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -38,8 +40,64 @@ jobs:
       - name: Run dogfood verifier
         run: python3 -B tests/dogfood/verify.py
 
+      - name: Run dogfood verifier (optimized mode)
+        run: python3 -O -B tests/dogfood/verify.py
+
+      - name: Run dogfood verifier tests (optimized mode)
+        run: python3 -O -B tests/dogfood/test_verify.py
+
       - name: Run CI workflow contract test
         run: python3 -B -m unittest tests/test_ci_workflow.py -v
 
+      - name: Run strict CI workflow contract test
+        run: python3 -B -m unittest tests/test_ci_workflow_strict.py -v
+
+      - name: Run strict CI workflow contract test (optimized mode)
+        run: python3 -O -B -m unittest tests/test_ci_workflow_strict.py -v
+
       - name: Check git diff formatting
-        run: git diff --check
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ -z "$HEAD_SHA" ] || ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            echo "Missing or invalid HEAD_SHA: $HEAD_SHA" >&2
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            if [ -z "$PR_BASE_SHA" ] || ! git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              echo "Missing or invalid PR_BASE_SHA for pull_request diff check: $PR_BASE_SHA" >&2
+              exit 1
+            fi
+            git diff --check "$PR_BASE_SHA..$HEAD_SHA"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [ -z "$PUSH_BEFORE_SHA" ]; then
+              echo "Missing PUSH_BEFORE_SHA for push diff check" >&2
+              exit 1
+            elif [ "$PUSH_BEFORE_SHA" = "$ZERO_SHA" ]; then
+              if git rev-parse --verify --quiet origin/main >/dev/null; then
+                base="$(git merge-base origin/main "$HEAD_SHA")"
+                if [ "$base" = "$HEAD_SHA" ]; then
+                  echo "New branch HEAD matches origin/main; no branch diff to check"
+                else
+                  git diff --check "$base..$HEAD_SHA"
+                fi
+              else
+                echo "New branch push without origin/main ref; checking full tree diff against empty tree"
+                git diff --check "$(git hash-object -t tree /dev/null)..$HEAD_SHA"
+              fi
+            else
+              if ! git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+                echo "PUSH_BEFORE_SHA does not resolve to a commit: $PUSH_BEFORE_SHA" >&2
+                exit 1
+              fi
+              git diff --check "$PUSH_BEFORE_SHA..$HEAD_SHA"
+            fi
+          else
+            echo "Unsupported GITHUB_EVENT_NAME for diff check: $GITHUB_EVENT_NAME" >&2
+            exit 1
+          fi
