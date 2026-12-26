@@ -20,6 +20,8 @@ For a bounded task:
 
 Before implementation starts on non-trivial or multi-part tasks, decompose work into outcome-bounded, independently verifiable units, each with its target artifact, executable acceptance check, and risk tier.
 
+When the host lacks write-permission isolation, run read-only planning first and unlock writes only after explicit Human approval (instruction text alone does not reliably stop premature edits).
+
 ## Tests and implementation boundary
 
 Protect the full existing test surface: tests, fixtures, helpers, snapshots, and test configuration. Do not edit, delete, weaken, skip, or rewrite it without explicit Human approval for that test-surface change.
@@ -54,6 +56,8 @@ Scale verification independence and reviewer cost to risk:
 - **L3 (High risk)**: CI/gates, auth/security, data changes, architecture boundaries, or protected-test changes — mandatory independent adversarial review plus explicit Human approval.
 
 Move deterministic checks into CI/scripts (write once, run repeatedly). Keep independent reviewers diff-only and incremental without duplicating full-suite reruns already executed by CI, and parallelize CI with required review when practical.
+
+For pure doc or Skill text edits, use lightweight checks (`git diff --check` and concise diff review, not large regex test suites); batch related small edits into fewer PRs and workers, run full suites once in CI, and reserve heavy TDD plus adversarial review for high-risk executable code or gates.
 
 Executable check definitions, inputs, and verification observations must be persisted in repository or reviewable artifacts rather than relying on ephemeral Agent memory.
 

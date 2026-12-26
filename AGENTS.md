@@ -36,6 +36,13 @@ Prefer independent, reproducible and auditable verification.
 - Do not modify project architecture without approval.
 - Report commands executed, results, limitations and evidence.
 
+## Token Hygiene and Two-Phase Execution
+
+- Read only files needed for the diff; keep reports short.
+- Batch low-risk edits into one PR; avoid unnecessary worker cold starts.
+- Run full suites once in CI rather than repeating across multiple agents.
+- Without write-permission isolation, stop after read-only planning until Human approves writes.
+
 ## Initial Assignment
 
 The initial task is repository discovery and architecture analysis.
