@@ -22,19 +22,34 @@ A universal, polyglot, agent-independent methodology for result-first specificat
 - **RDD** focuses on the Agent delivery trust, authority, and verification boundary (Human authority over scope/risk/release, protected tests, no completion without executable checks, risk-scaled independence).
 - **Complementary:** BDD and TDD are optional techniques used inside RDD, not mutually exclusive.
 
-## Quick Install & Usage
+## Install
 
-Copy or symlink `skills/rdd` into your host's skills directory, then invoke the `rdd` skill:
+Install via the Skills CLI:
 
-- **Antigravity:** `~/.gemini/config/skills/rdd` (global) or `.gemini/skills/rdd` (workspace)
-- **Codex:** `~/.codex/skills/rdd` (global) or `.codex/skills/rdd` (workspace)
+```sh
+npx skills add hche608/dual-gate-rdd --skill rdd
+```
+
+Or copy/symlink `skills/rdd` into your host's skills directory:
+
 - **Claude Code:** `~/.claude/skills/rdd` (global) or `.claude/skills/rdd` (workspace)
-
-Example (symlink from repository root):
+- **Codex:** `~/.codex/skills/rdd` (global) or `.codex/skills/rdd` (workspace)
+- **Antigravity:** `~/.gemini/config/skills/rdd` (global) or `.gemini/skills/rdd` (workspace)
 
 ```sh
 ln -s "$(pwd)/skills/rdd" ~/.codex/skills/rdd
 ```
+
+## Quick Start (3 minutes)
+
+1. **Frame & Map** — Invoke `rdd` with your goal; it classifies the task (`L1`/`L2`/`L3`) and proposes a minimal acceptance plan.
+2. **Human Approval** — Confirm scope, risk level, and protected tests before implementation starts.
+3. **E2E RED/GREEN** — Run executable checks before and after the change without weakening protected tests.
+4. **Run Report** — Review the structured Run Report (and diff-only adversarial review for `L3`).
+
+## Feedback
+
+Tried Dual-Gate RDD on a real project? Share pilot reports, friction, or false-PASS findings via [GitHub Issues](https://github.com/hche608/dual-gate-rdd/issues/new/choose).
 
 ## Local Verification
 
