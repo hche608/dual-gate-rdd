@@ -66,5 +66,5 @@ The validator below is optional and repo-local; Skills CLI installations can use
 
 `rdd` works standalone with no external dependencies. When installed on the host, it strongly recommends pairing with:
 - **Plan**: `brainstorming` (explore alternatives) and `grill-me` (stress-test assumptions & one-way doors)
-- **Build**: `tdd` / `bdd` (optional specification and test-first techniques)
-- **Verify**: `ponytail-review` / `ponytail-audit` (quality and anti-bloat review)
+- **Build**: `tdd` / `bdd` (optional specification and test-first techniques) and `systematic-debugging` (root-cause bug fixes)
+- **Verify**: `ponytail-review` / `ponytail-audit` (quality and anti-bloat review) and `receiving-code-review` (verify review feedback before changing code)
