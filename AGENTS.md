@@ -5,7 +5,7 @@
 You are working on Dual-Gate RDD, a universal, polyglot,
 agent-independent methodology delivered as Agent Skills.
 
-Read README.md and HANDOVER.md before starting work.
+Read README.md before starting work.
 Read relevant documents under docs/ before proposing changes.
 
 ## Authority Boundaries

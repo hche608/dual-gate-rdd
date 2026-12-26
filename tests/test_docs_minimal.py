@@ -51,7 +51,7 @@ class MinimalDocsContractTests(unittest.TestCase):
             self.assertEqual(m.group(1), new)
             self.assertIn(new, self.blocks)
 
-        for did in ("D-006", "D-007", "D-008", "D-009", "D-010", "D-011"):
+        for did in ("D-006", "D-007", "D-008", "D-009", "D-010", "D-011", "D-012", "D-013"):
             self.assertIn("**Status:** ACCEPTED", self.blocks[did], f"{did} must be ACCEPTED")
         for did in ("PD-002", "PD-003", "PD-004"):
             self.assertIn("**Status:** PROPOSED", self.blocks[did], f"{did} must be PROPOSED")

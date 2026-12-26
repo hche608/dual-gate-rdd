@@ -325,4 +325,4 @@ Candidate evidence properties include:
 7. Integrity.
 8. Traceability to acceptance criteria.
 
-Evidence produced or controlled exclusively by the Producer must not be treated as sufficient proof of
+Evidence produced or controlled exclusively by the Producer must not be treated as sufficient proof of acceptance.
