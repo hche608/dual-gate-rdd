@@ -4,7 +4,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 DECISION_LOG = ROOT / "docs" / "decision-log.md"
-SKILL_MD = ROOT / "skills" / "rdd" / "SKILL.md"
+SKILL_DIR = ROOT / "skills" / "rdd"
+SKILL_MD = SKILL_DIR / "SKILL.md"
+REFERENCE_MDS = sorted((SKILL_DIR / "references").glob("*.md"))
 TAXONOMY = (
     "User-visible behavior",
     "Bug fix",
@@ -36,6 +38,9 @@ class MinimalDocsContractTests(unittest.TestCase):
     def setUp(self) -> None:
         self.log_text = DECISION_LOG.read_text(encoding="utf-8")
         self.skill_text = SKILL_MD.read_text(encoding="utf-8")
+        self.combined_skill_text = "\n".join(
+            [self.skill_text] + [p.read_text(encoding="utf-8") for p in REFERENCE_MDS]
+        )
         self.blocks = _parse_decisions(self.log_text)
 
     def test_decision_statuses_and_supersessions(self) -> None:
@@ -60,10 +65,10 @@ class MinimalDocsContractTests(unittest.TestCase):
         self.assertIsNone(NEUTRALITY_RE.search(self.skill_text), "Non-neutral tool name in SKILL.md")
         self.assertIsNone(NEUTRALITY_RE.search(self.blocks["D-007"]), "Non-neutral tool name in D-007")
         for name in TAXONOMY:
-            self.assertIn(name, self.skill_text, f"Missing taxonomy {name!r} in SKILL.md")
+            self.assertIn(name, self.combined_skill_text, f"Missing taxonomy {name!r} in skills/rdd")
             self.assertIn(name, self.log_text, f"Missing taxonomy {name!r} in decision-log.md")
         for tier in ("L1", "L2", "L3"):
-            self.assertIn(tier, self.skill_text, f"Missing risk tier {tier} in SKILL.md")
+            self.assertIn(tier, self.combined_skill_text, f"Missing risk tier {tier} in skills/rdd")
 
 
 if __name__ == "__main__":
