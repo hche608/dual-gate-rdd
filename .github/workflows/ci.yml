@@ -64,18 +64,38 @@ jobs:
         run: |
           set -eu
           ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ -z "$HEAD_SHA" ] || ! git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+            echo "Missing or invalid HEAD_SHA: $HEAD_SHA" >&2
+            exit 1
+          fi
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            if [ -z "$PR_BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
-              echo "Missing PR_BASE_SHA or HEAD_SHA for pull_request diff check" >&2
+            if [ -z "$PR_BASE_SHA" ] || ! git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              echo "Missing or invalid PR_BASE_SHA for pull_request diff check: $PR_BASE_SHA" >&2
               exit 1
             fi
             git diff --check "$PR_BASE_SHA..$HEAD_SHA"
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            if [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "$ZERO_SHA" ] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
-              git diff --check "$PUSH_BEFORE_SHA..$HEAD_SHA"
+            if [ -z "$PUSH_BEFORE_SHA" ]; then
+              echo "Missing PUSH_BEFORE_SHA for push diff check" >&2
+              exit 1
+            elif [ "$PUSH_BEFORE_SHA" = "$ZERO_SHA" ]; then
+              if git rev-parse --verify --quiet origin/main >/dev/null; then
+                base="$(git merge-base origin/main "$HEAD_SHA")"
+                if [ "$base" = "$HEAD_SHA" ]; then
+                  echo "New branch HEAD matches origin/main; no branch diff to check"
+                else
+                  git diff --check "$base..$HEAD_SHA"
+                fi
+              else
+                echo "New branch push without origin/main ref; checking full tree diff against empty tree"
+                git diff --check "$(git hash-object -t tree /dev/null)..$HEAD_SHA"
+              fi
             else
-              echo "PUSH_BEFORE_SHA is empty, all-zeros (new branch push), or unavailable; checking HEAD_SHA directly"
-              git show --check --pretty=format: "$HEAD_SHA"
+              if ! git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+                echo "PUSH_BEFORE_SHA does not resolve to a commit: $PUSH_BEFORE_SHA" >&2
+                exit 1
+              fi
+              git diff --check "$PUSH_BEFORE_SHA..$HEAD_SHA"
             fi
           else
             echo "Unsupported GITHUB_EVENT_NAME for diff check: $GITHUB_EVENT_NAME" >&2
