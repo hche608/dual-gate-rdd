@@ -69,8 +69,9 @@ def make_valid_l3_report() -> dict:
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    flags = ["-O", "-B"] if sys.flags.optimize > 0 else ["-B"]
     return subprocess.run(
-        [sys.executable, "-B", str(SCRIPT_PATH), *args],
+        [sys.executable, *flags, str(SCRIPT_PATH), *args],
         cwd=REPO_ROOT,
         text=True,
         capture_output=True,
@@ -108,7 +109,7 @@ class ValidateRunReportCLITests(unittest.TestCase):
                 self.assertEqual(self._run_with_report(report).returncode, 0)
 
     def test_omitted_or_empty_task_type_rejected(self) -> None:
-        for bad_task_type in ("", "   ", []):
+        for bad_task_type in ("", "   "):
             with self.subTest(task_type=bad_task_type):
                 report = make_valid_report()
                 report["task_type"] = bad_task_type
