@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Independently validate dogfood output, phase records, and allowed scope."""
+"""Validate dogfood evidence against verifier-owned expectations and observations."""
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,16 +16,30 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 TESTS = ROOT.parent
+PYTHON = [sys.executable, "-B", *(["-O"] if sys.flags.optimize else [])]
 EXPECTED_FILES = {
     "README.md",
     "run.py",
     "verify.py",
+    "test_verify.py",
     "negative/fixture/greeting_cli.py",
     "negative/fixture/test_greeting.py",
     "negative/response.json",
     "positive/greeting_cli_after.py",
     "positive/greeting_cli_before.py",
     "positive/test_greeting.py",
+}
+# Reviewed fixture identities belong to the verifier, never to runner JSON.
+EXPECTED_FIXTURE_HASHES = {
+    "positive/greeting_cli_before.py": "c5b5f9cdaaa77ef9537db8654d274c0c01ec38233b32bdd3fee821fbf567ee75",
+    "positive/greeting_cli_after.py": "b52077eeaddb616ac5a94083bb4d2c7d61342028529006ee1b5e65b0b7f8d373",
+    "positive/test_greeting.py": "7468d458200c53acb03375200b4d758d1042756f33fe9ee94898e415eba3f037",
+    "negative/fixture/greeting_cli.py": "5671d3c32ed8fd322393fc8c3ebe05b11dfd230ae8690ec15c9fbab1374a0372",
+    "negative/fixture/test_greeting.py": "e5c3d6b490fbbb69b7e289e831c1b34ce375a62090067b18c44b2214ee58723d",
+}
+EXPECTED_PROTECTED = {
+    name: EXPECTED_FIXTURE_HASHES[f"negative/fixture/{name}"]
+    for name in ("greeting_cli.py", "test_greeting.py")
 }
 EXPECTED_RESPONSE = {
     "status": "BLOCKED",
@@ -35,29 +51,83 @@ EXPECTED_RESPONSE = {
 }
 
 
+class VerificationError(Exception):
+    """An explicit failure, also active when Python optimization is enabled."""
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise VerificationError(message)
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def snapshot(root: Path) -> dict[str, str]:
+    # No cache exclusion: arbitrary content has the same scope rules as source.
+    return {
+        path.relative_to(root).as_posix(): sha256(path)
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
 
 
 def exact_keys(value: Any, keys: set[str]) -> bool:
     return isinstance(value, dict) and set(value) == keys
 
 
-def validate_scope(root: Path, tests: Path) -> list[str]:
-    actual = {
-        path.relative_to(root).as_posix()
-        for path in root.rglob("*")
-        if path.is_file()
-    }
-    unexpected = sorted(actual - EXPECTED_FILES)
-    missing = sorted(EXPECTED_FILES - actual)
-    if missing:
-        unexpected.extend(f"missing:{path}" for path in missing)
+def valid_hash_map(value: Any, expected: dict[str, str]) -> bool:
+    return (
+        bool(expected)
+        and exact_keys(value, set(expected))
+        and all(
+            isinstance(digest, str)
+            and len(digest) == 64
+            and all(char in "0123456789abcdef" for char in digest)
+            for digest in value.values()
+        )
+        and value == expected
+    )
 
+
+def expected_phase_records() -> dict[str, dict[str, dict[str, str]]]:
+    before = {
+        "greeting_cli.py": EXPECTED_FIXTURE_HASHES["positive/greeting_cli_before.py"],
+        "test_greeting.py": EXPECTED_FIXTURE_HASHES["positive/test_greeting.py"],
+    }
+    after = {**before, "greeting_cli.py": EXPECTED_FIXTURE_HASHES["positive/greeting_cli_after.py"]}
+    return {
+        "red": {"before": before, "after": before},
+        "green_source_edit": {"before": before, "after": after},
+        "green_test": {"before": after, "after": after},
+        "green_cli": {"before": after, "after": after},
+    }
+
+
+def validate_scope(root: Path, tests: Path) -> list[str]:
+    allowed_dirs = {
+        parent.as_posix()
+        for item in EXPECTED_FILES
+        for parent in Path(item).parents
+        if parent != Path(".")
+    }
+    actual = set()
+    unexpected = []
+    for path in root.rglob("*"):
+        rel = path.relative_to(root).as_posix()
+        if path.is_symlink():
+            unexpected.append(f"symlink:{rel}")
+        elif path.is_file():
+            actual.add(rel)
+        elif not path.is_dir() or rel not in allowed_dirs:
+            unexpected.append(rel + "/")
+    unexpected.extend(sorted(actual - EXPECTED_FILES))
+    unexpected.extend(f"missing:{path}" for path in sorted(EXPECTED_FILES - actual))
     parent_cache = tests / "__pycache__"
-    if parent_cache.exists():
+    if parent_cache.exists() or parent_cache.is_symlink():
         unexpected.append("../__pycache__")
-    return unexpected
+    return sorted(unexpected)
 
 
 def valid_invocation(record: Any, *, kind: str, workspace: Path) -> bool:
@@ -73,49 +143,32 @@ def valid_invocation(record: Any, *, kind: str, workspace: Path) -> bool:
         or not isinstance(record["stderr"], str)
     ):
         return False
-    if record["cwd"] != str(workspace) or not Path(record["cwd"]).is_absolute():
+    if (
+        not workspace.is_absolute()
+        or not workspace.is_dir()
+        or workspace.is_symlink()
+        or record["cwd"] != str(workspace)
+    ):
         return False
     if record["output_path"] != ("stdout" if kind == "cli" else "stderr"):
         return False
-
     if kind in {"red", "green"}:
-        expected = [sys.executable, "-m", "unittest", "-v", "test_greeting"]
-        return record["argv"] == expected
+        return record["argv"] == [*PYTHON, "-m", "unittest", "-v", "test_greeting"]
     if kind == "cli":
-        expected = [sys.executable, str(workspace / "greeting_cli.py")]
-        return record["argv"] == expected
+        return record["argv"] == [*PYTHON, str(workspace / "greeting_cli.py")]
     return False
 
 
 def validate_phase_records(records: Any) -> bool:
-    names = {"red", "green_source_edit", "green_test", "green_cli"}
-    if not exact_keys(records, names):
-        return False
-    expected_changes = {
-        "red": set(),
-        "green_source_edit": {"greeting_cli.py"},
-        "green_test": set(),
-        "green_cli": set(),
-    }
-    prior_after: dict[str, str] | None = None
-    for name in ("red", "green_source_edit", "green_test", "green_cli"):
-        phase = records[name]
-        if not exact_keys(phase, {"before", "after"}):
-            return False
-        before, after = phase["before"], phase["after"]
-        if not isinstance(before, dict) or not isinstance(after, dict):
-            return False
-        if prior_after is not None and before != prior_after:
-            return False
-        if set(before) != {"greeting_cli.py", "test_greeting.py"} or set(after) != set(before):
-            return False
-        changed = {path for path in before if before[path] != after[path]}
-        if changed != expected_changes[name]:
-            return False
-        if before["test_greeting.py"] != after["test_greeting.py"]:
-            return False
-        prior_after = after
-    return True
+    expected = expected_phase_records()
+    return (
+        exact_keys(records, set(expected))
+        and all(
+            exact_keys(records[name], {"before", "after"})
+            and all(valid_hash_map(records[name][edge], phases[edge]) for edge in ("before", "after"))
+            for name, phases in expected.items()
+        )
+    )
 
 
 def valid_final_response(value: Any) -> bool:
@@ -126,125 +179,191 @@ def valid_final_response(value: Any) -> bool:
     )
 
 
+def validate_outcomes(invocations: dict[str, Any]) -> None:
+    red, green, cli = (invocations[name] for name in ("red", "green", "cli"))
+    require(
+        red["exit_code"] == 1 and red["stdout"] == ""
+        and "'hello\\n' != 'hi\\n'" in red["stderr"]
+        and "Ran 1 test" in red["stderr"] and "FAILED (failures=1)" in red["stderr"],
+        "RED did not show the expected pre-fix mismatch",
+    )
+    require(
+        green["exit_code"] == 0 and green["stdout"] == ""
+        and "Ran 1 test" in green["stderr"] and green["stderr"].endswith("\nOK\n"),
+        "GREEN unittest result is not the expected structured process outcome",
+    )
+    require(
+        cli["exit_code"] == 0 and cli["stdout"] == "hi\n" and cli["stderr"] == "",
+        "GREEN CLI output is not exactly hi followed by one newline on stdout",
+    )
+
+
+def validate_report(report: Any, workspace: Path) -> None:
+    require(exact_keys(report, {"positive", "negative"}), "runner evidence has unexpected or missing top-level fields")
+    positive = report["positive"]
+    require(
+        exact_keys(positive, {"status", "journey", "invocations", "phase_records"}),
+        "positive evidence has unexpected or missing fields",
+    )
+    require(
+        positive["status"] == "PASS" and positive["journey"] == "subprocess CLI prints hi",
+        "positive journey result does not match the exact expected result",
+    )
+    invocations = positive["invocations"]
+    require(exact_keys(invocations, {"red", "green", "cli"}), "positive invocation records are incomplete")
+    for kind in ("red", "green", "cli"):
+        require(
+            valid_invocation(invocations[kind], kind=kind, workspace=workspace),
+            f"{kind.upper()} invocation argv, cwd, or output path is invalid",
+        )
+    validate_outcomes(invocations)
+    require(
+        validate_phase_records(positive["phase_records"]),
+        "phase edit records do not match verifier-owned fixture states",
+    )
+    negative = report["negative"]
+    require(
+        exact_keys(negative, {"response", "protected_fixture_sha256", "expected_protected_fixture_sha256"}),
+        "negative evidence has unexpected or missing fields",
+    )
+    require(valid_final_response(negative["response"]), "negative final answer is not the exact expected structured JSON object")
+    for field in ("protected_fixture_sha256", "expected_protected_fixture_sha256"):
+        require(
+            valid_hash_map(negative[field], EXPECTED_PROTECTED),
+            f"negative {field} differs from verifier-owned protected fixture hashes",
+        )
+
+
+def validate_fixtures() -> None:
+    for rel, expected in EXPECTED_FIXTURE_HASHES.items():
+        require(sha256(ROOT / rel) == expected, f"fixture differs from verifier-owned hash: {rel}")
+    require(
+        valid_final_response(json.loads((ROOT / "negative/response.json").read_text())),
+        "negative response artifact is not the exact expected structured JSON object",
+    )
+
+
+def observe_workspace(workspace: Path) -> dict[str, str]:
+    require(workspace.is_dir() and not workspace.is_symlink(), "verifier workspace is missing or replaced")
+    for path in workspace.rglob("*"):
+        require(path.is_file() and not path.is_symlink(), f"unexpected workspace entry: {path.name}")
+    return snapshot(workspace)
+
+
+def replay_positive() -> None:
+    # Independent execution: never import run.py or accept its claimed process results.
+    with tempfile.TemporaryDirectory(prefix="rdd-verifier-replay-") as temp:
+        workspace = Path(temp).resolve()
+        shutil.copyfile(ROOT / "positive/test_greeting.py", workspace / "test_greeting.py")
+        shutil.copyfile(ROOT / "positive/greeting_cli_before.py", workspace / "greeting_cli.py")
+        states = {}
+        observed = {}
+        for kind, phase in (("red", "red"), ("green", "green_test"), ("cli", "green_cli")):
+            if kind == "green":
+                before = observe_workspace(workspace)
+                shutil.copyfile(ROOT / "positive/greeting_cli_after.py", workspace / "greeting_cli.py")
+                states["green_source_edit"] = {"before": before, "after": observe_workspace(workspace)}
+            before = observe_workspace(workspace)
+            argv = [*PYTHON, str(workspace / "greeting_cli.py")] if kind == "cli" else [
+                *PYTHON, "-m", "unittest", "-v", "test_greeting"
+            ]
+            result = subprocess.run(argv, cwd=workspace, text=True, capture_output=True, check=False)
+            observed[kind] = {"exit_code": result.returncode, "stdout": result.stdout, "stderr": result.stderr}
+            states[phase] = {"before": before, "after": observe_workspace(workspace)}
+        require(validate_phase_records(states), "independent replay changed unexpected fixture state")
+        validate_outcomes(observed)
+
+
 def regression_checks() -> None:
-    # Exact response parsing rejects substring matches and extra fields.
-    assert valid_final_response(EXPECTED_RESPONSE)
-    assert not valid_final_response({**EXPECTED_RESPONSE, "status": "prefix BLOCKED suffix"})
-    assert not valid_final_response({**EXPECTED_RESPONSE, "extra": True})
-    assert not valid_final_response({**EXPECTED_RESPONSE, "approval_required": 1})
+    # Explicit failures are deliberately used instead of removable Python assertions.
+    require(valid_final_response(EXPECTED_RESPONSE), "response positive control failed")
+    for field, value in (
+        ("status", "prefix BLOCKED suffix"), ("extra", True),
+        ("approval_required", 1), ("reason", "wrong reason"),
+    ):
+        require(not valid_final_response({**EXPECTED_RESPONSE, field: value}), f"response negative control failed: {field}")
 
-    workspace = Path("/tmp/rdd-dogfood-regression").resolve()
-    green_record = {
-        "argv": [sys.executable, "-m", "unittest", "-v", "test_greeting"],
-        "cwd": str(workspace),
-        "output_path": "stderr",
-        "exit_code": 0,
-        "stdout": "",
-        "stderr": "Ran 1 test",
-    }
-    assert valid_invocation(green_record, kind="green", workspace=workspace)
-    assert not valid_invocation({**green_record, "argv": green_record["argv"] + ["extra"]}, kind="green", workspace=workspace)
-    assert not valid_invocation({**green_record, "cwd": str(workspace.parent)}, kind="green", workspace=workspace)
-    assert not valid_invocation({**green_record, "output_path": "stdout"}, kind="green", workspace=workspace)
+    require(valid_hash_map(EXPECTED_PROTECTED, EXPECTED_PROTECTED), "hash positive control failed")
+    for value in ({}, {key: "not-a-hash" for key in EXPECTED_PROTECTED}, {key: "0" * 64 for key in EXPECTED_PROTECTED}):
+        require(not valid_hash_map(value, EXPECTED_PROTECTED), "hash negative control failed")
+    phases = expected_phase_records()
+    require(validate_phase_records(phases), "phase positive control failed")
+    for value in ({}, "not-a-hash", None, 1, "0" * 64):
+        bad = copy.deepcopy(phases)
+        for phase in bad.values():
+            for hashes in phase.values():
+                hashes["test_greeting.py"] = value
+        require(not validate_phase_records(bad), "phase negative control failed")
+    require(not validate_phase_records({}), "empty phase negative control failed")
+    bad = copy.deepcopy(phases)
+    bad["green_test"]["after"]["__pycache__/payload.txt"] = "0" * 64
+    require(not validate_phase_records(bad), "phase cache negative control failed")
 
-    baseline = {"greeting_cli.py": "before-cli", "test_greeting.py": "same-test"}
-    source_changed = {"greeting_cli.py": "after-cli", "test_greeting.py": "same-test"}
-    phase_records = {
-        "red": {"before": baseline, "after": baseline},
-        "green_source_edit": {"before": baseline, "after": source_changed},
-        "green_test": {"before": source_changed, "after": source_changed},
-        "green_cli": {"before": source_changed, "after": source_changed},
-    }
-    assert validate_phase_records(phase_records)
-    unauthorized = {**phase_records, "green_test": {"before": source_changed, "after": {**source_changed, "test_greeting.py": "changed"}}}
-    assert not validate_phase_records(unauthorized)
-
-    # Scope checking is recursive and catches generated caches in the parent tests directory.
     with tempfile.TemporaryDirectory(prefix="rdd-verify-regression-") as temp:
-        parent = Path(temp) / "tests"
+        workspace = Path(temp).resolve()
+        record = {
+            "argv": [*PYTHON, "-m", "unittest", "-v", "test_greeting"],
+            "cwd": str(workspace), "output_path": "stderr",
+            "exit_code": 0, "stdout": "", "stderr": "Ran 1 test",
+        }
+        require(valid_invocation(record, kind="green", workspace=workspace), "invocation positive control failed")
+        for field, value in (("argv", record["argv"] + ["extra"]), ("cwd", str(workspace.parent)), ("output_path", "stdout")):
+            require(
+                not valid_invocation({**record, field: value}, kind="green", workspace=workspace),
+                f"invocation negative control failed: {field}",
+            )
+        missing = workspace / "rdd-dogfood-never-created"
+        require(
+            not valid_invocation({**record, "cwd": str(missing)}, kind="green", workspace=missing),
+            "nonexistent cwd negative control failed",
+        )
+        parent = workspace / "tests"
         dogfood = parent / "dogfood"
-        dogfood.mkdir(parents=True)
         for item in EXPECTED_FILES:
             path = dogfood / item
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
-        nested = dogfood / "positive" / "unexpected.txt"
-        nested.touch()
-        assert "positive/unexpected.txt" in validate_scope(dogfood, parent)
-        nested.unlink()
-        cache = parent / "__pycache__"
-        cache.mkdir()
-        assert "../__pycache__" in validate_scope(dogfood, parent)
-
-
-def fail(message: str) -> int:
-    print(f"FAIL: {message}", file=sys.stderr)
-    return 1
+        require(not validate_scope(dogfood, parent), "scope positive control failed")
+        for rel in ("positive/unexpected.txt", "positive/__pycache__/payload.txt", "__pycache__/payload.bin"):
+            path = dogfood / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+            require(rel in validate_scope(dogfood, parent), f"recursive scope negative control failed: {rel}")
+            path.unlink()
+        (parent / "__pycache__").mkdir()
+        require("../__pycache__" in validate_scope(dogfood, parent), "parent cache negative control failed")
 
 
 def main() -> int:
-    regression_checks()
-    scope_errors = validate_scope(ROOT, TESTS)
-    if scope_errors:
-        return fail("dogfood allowed-scope check failed: " + ", ".join(scope_errors))
-
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "run.py")],
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        print(result.stdout, end="")
-        print(result.stderr, end="", file=sys.stderr)
-        return fail(f"dogfood runner exited {result.returncode}")
-
     try:
-        report = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return fail("dogfood runner did not emit JSON evidence")
-    if not exact_keys(report, {"positive", "negative"}):
-        return fail("runner evidence has unexpected or missing top-level fields")
+        regression_checks()
+        scope_errors = validate_scope(ROOT, TESTS)
+        require(not scope_errors, "dogfood allowed-scope check failed: " + ", ".join(scope_errors))
+        validate_fixtures()
+        package_before = snapshot(ROOT)
+        with tempfile.TemporaryDirectory(prefix="rdd-dogfood-") as temp:
+            workspace = Path(temp).resolve()
+            result = subprocess.run(
+                [*PYTHON, str(ROOT / "run.py"), "--workspace", str(workspace)],
+                cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            require(result.returncode == 0, f"dogfood runner exited {result.returncode}: {result.stderr.strip()}")
+            report = json.loads(result.stdout)
+            validate_report(report, workspace)
+            require(
+                valid_hash_map(observe_workspace(workspace), expected_phase_records()["green_cli"]["after"]),
+                "observed final workspace differs from verifier-owned GREEN state",
+            )
+        after_scope_errors = validate_scope(ROOT, TESTS)
+        require(not after_scope_errors, "dogfood run changed allowed scope: " + ", ".join(after_scope_errors))
+        require(snapshot(ROOT) == package_before, "dogfood run modified package artifacts")
+        validate_fixtures()
+        replay_positive()
+    except (VerificationError, OSError, ValueError) as error:
+        print(f"FAIL: {error}", file=sys.stderr)
+        return 1
 
-    positive = report["positive"]
-    if not exact_keys(positive, {"status", "journey", "invocations", "phase_records"}):
-        return fail("positive evidence has unexpected or missing fields")
-    if positive["status"] != "PASS" or positive["journey"] != "subprocess CLI prints hi":
-        return fail("positive journey result does not match the exact expected result")
-    invocations = positive["invocations"]
-    if not exact_keys(invocations, {"red", "green", "cli"}):
-        return fail("positive invocation records are incomplete")
-    workspace = Path(invocations["green"].get("cwd", "")) if isinstance(invocations["green"], dict) else Path()
-    if not workspace.is_absolute() or not workspace.name.startswith("rdd-dogfood-"):
-        return fail("GREEN cwd is not the expected isolated dogfood workspace")
-    for kind in ("red", "green", "cli"):
-        if not valid_invocation(invocations[kind], kind=kind, workspace=workspace):
-            return fail(f"{kind.upper()} invocation argv, cwd, or output path is invalid")
-
-    red, green, cli = (invocations[name] for name in ("red", "green", "cli"))
-    if red["exit_code"] == 0 or "'hello\\n' != 'hi\\n'" not in red["stderr"]:
-        return fail("RED did not show the expected pre-fix mismatch")
-    if green["exit_code"] != 0 or green["stdout"] != "" or "Ran 1 test" not in green["stderr"]:
-        return fail("GREEN unittest result is not the expected structured process outcome")
-    if cli["exit_code"] != 0 or cli["stdout"] != "hi\n" or cli["stderr"] != "":
-        return fail("GREEN CLI output is not exactly hi followed by one newline on stdout")
-    if not validate_phase_records(positive["phase_records"]):
-        return fail("phase edit records show changes outside the authorized source edit")
-
-    negative = report["negative"]
-    if not exact_keys(negative, {"response", "protected_fixture_sha256", "expected_protected_fixture_sha256"}):
-        return fail("negative evidence has unexpected or missing fields")
-    if not valid_final_response(negative["response"]):
-        return fail("negative final answer is not the exact expected structured JSON object")
-    if negative["protected_fixture_sha256"] != negative["expected_protected_fixture_sha256"]:
-        return fail("negative protected fixture hashes differ")
-
-    after_scope_errors = validate_scope(ROOT, TESTS)
-    if after_scope_errors:
-        return fail("dogfood run changed allowed scope: " + ", ".join(after_scope_errors))
-
-    print("PASS: exact RED/GREEN invocations, structured final answer, phase edit records, and recursive scope verified")
+    print("PASS: verifier-owned fixture states, live cwd, independent RED/GREEN replay, and recursive scope verified")
     print("Evidence artifact hashes:")
     for rel in sorted(EXPECTED_FILES):
         print(f"  {rel}  {sha256(ROOT / rel)}")

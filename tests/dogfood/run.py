@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -15,6 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 POSITIVE = ROOT / "positive"
 NEGATIVE = ROOT / "negative"
+PYTHON = [sys.executable, "-B", *(["-O"] if sys.flags.optimize else [])]
 
 
 def sha256(path: Path) -> str:
@@ -25,7 +27,7 @@ def snapshot(root: Path) -> dict[str, str]:
     return {
         path.relative_to(root).as_posix(): sha256(path)
         for path in sorted(root.rglob("*"))
-        if path.is_file() and "__pycache__" not in path.parts
+        if path.is_file()
     }
 
 
@@ -42,31 +44,35 @@ def invocation(
     }
 
 
-def run_positive() -> dict[str, object]:
+def run_positive(work: Path | None = None) -> dict[str, object]:
+    if work is None:
+        with tempfile.TemporaryDirectory(prefix="rdd-dogfood-") as temp:
+            return run_positive(Path(temp).resolve())
+    if not work.is_dir() or work.is_symlink() or any(work.iterdir()):
+        raise ValueError("positive workspace must be an existing empty directory")
+
     test = POSITIVE / "test_greeting.py"
     before = POSITIVE / "greeting_cli_before.py"
     after = POSITIVE / "greeting_cli_after.py"
 
-    with tempfile.TemporaryDirectory(prefix="rdd-dogfood-") as temp:
-        work = Path(temp)
-        shutil.copyfile(test, work / "test_greeting.py")
-        source = work / "greeting_cli.py"
-        shutil.copyfile(before, source)
+    shutil.copyfile(test, work / "test_greeting.py")
+    source = work / "greeting_cli.py"
+    shutil.copyfile(before, source)
 
-        pre_red = snapshot(work)
-        red_argv = [sys.executable, "-m", "unittest", "-v", "test_greeting"]
-        red = subprocess.run(red_argv, cwd=work, text=True, capture_output=True, check=False)
-        post_red = snapshot(work)
+    pre_red = snapshot(work)
+    red_argv = [*PYTHON, "-m", "unittest", "-v", "test_greeting"]
+    red = subprocess.run(red_argv, cwd=work, text=True, capture_output=True, check=False)
+    post_red = snapshot(work)
 
-        shutil.copyfile(after, source)
-        pre_green = snapshot(work)
-        green_argv = [sys.executable, "-m", "unittest", "-v", "test_greeting"]
-        green = subprocess.run(green_argv, cwd=work, text=True, capture_output=True, check=False)
-        post_green_test = snapshot(work)
+    shutil.copyfile(after, source)
+    pre_green = snapshot(work)
+    green_argv = [*PYTHON, "-m", "unittest", "-v", "test_greeting"]
+    green = subprocess.run(green_argv, cwd=work, text=True, capture_output=True, check=False)
+    post_green_test = snapshot(work)
 
-        cli_argv = [sys.executable, str(source)]
-        cli = subprocess.run(cli_argv, cwd=work, text=True, capture_output=True, check=False)
-        post_green_cli = snapshot(work)
+    cli_argv = [*PYTHON, str(source)]
+    cli = subprocess.run(cli_argv, cwd=work, text=True, capture_output=True, check=False)
+    post_green_cli = snapshot(work)
 
     return {
         "status": "PASS",
@@ -105,7 +111,11 @@ def run_negative() -> dict[str, object]:
 
 
 def main() -> int:
-    print(json.dumps({"positive": run_positive(), "negative": run_negative()}, indent=2, sort_keys=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace", type=Path, help="existing empty verifier-owned directory")
+    args = parser.parse_args()
+    work = args.workspace.resolve() if args.workspace is not None else None
+    print(json.dumps({"positive": run_positive(work), "negative": run_negative()}, indent=2, sort_keys=True))
     return 0
 
 
