@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation & Quick Start
+    url: https://github.com/hche608/dual-gate-rdd/blob/main/README.md
+    about: Read the Dual-Gate RDD README, Install guide, and Quick Start before opening an issue.

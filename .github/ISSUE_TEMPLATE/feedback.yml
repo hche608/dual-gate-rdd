@@ -1,0 +1,45 @@
+name: Pilot Feedback
+description: Share real-project pilot results, friction, or false-PASS findings for Dual-Gate RDD.
+title: "[Feedback]: "
+labels: ["feedback"]
+body:
+  - type: input
+    id: repo_type
+    attributes:
+      label: Repo language / project type
+      description: e.g. Python CLI, TypeScript web app, Go service, Terraform/IaC
+      placeholder: TypeScript + Next.js monorepo
+    validations:
+      required: true
+  - type: dropdown
+    id: agent_host
+    attributes:
+      label: Agent host
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what_worked
+    attributes:
+      label: What worked well
+      description: Which parts of the workflow (Framing, L1/L2/L3 scaling, Run Report) helped?
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: Friction or false-PASS encountered
+      description: Where did the Skill feel heavy, unclear, or let a weak check pass?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction notes
+      description: Task type, risk level (L1/L2/L3), or prompt/output snippets (redact secrets).
+    validations:
+      required: false
