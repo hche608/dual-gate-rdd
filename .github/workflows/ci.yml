@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run skill contract tests
+        run: python3 -B -m unittest tests/test_skill_contract.py -v
+
+      - name: Run coordination contract tests
+        run: python3 -B -m unittest tests/test_coordination_contract.py -v
+
+      - name: Run dogfood tests
+        run: python3 -B -m unittest discover -s tests/dogfood -v
+
+      - name: Run dogfood verifier
+        run: python3 -B tests/dogfood/verify.py
+
+      - name: Run CI workflow contract test
+        run: python3 -B -m unittest tests/test_ci_workflow.py -v
+
+      - name: Check git diff formatting
+        run: git diff --check
