@@ -136,46 +136,180 @@ https://github.com/hche608/dual-gate-rdd
 
 GitHub serves as the project's version-controlled source of truth.
 
-### D-005: Development with Codex CLI
+### D-006: Agent Output Is Untrusted by Default
 
 **Status:** ACCEPTED
-**Date:** 2026-12-25
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+An agent must not establish the correctness of its own work solely through evidence it generated and controls. `PD-001` originally proposed treating agent-produced artifacts as untrusted by default until independently verified.
 
 **Decision:**
 
-Continue project development using Codex CLI.
+Promote `PD-001` to accepted policy: treat agent-generated code, tests, documentation, verification scripts, reports and self-assessments as untrusted by default until appropriately verified.
 
 **Rationale:**
 
-Codex CLI will assist with repository analysis, documentation, design exploration and implementation.
+Default distrust of unverified agent output is foundational to independent, reproducible and auditable acceptance.
 
-Its output remains subject to the project's trust and verification principles.
+**Alternatives Considered:**
+
+- Keeping trust assumptions implicit or optional per task: rejected because it allows self-reported completion without independent evidence.
+
+**Consequences:**
+
+- Specific trust-boundary thresholds, producer/verifier separation mechanics and evidence integrity standards remain open for further refinement.
+- Related documentation (`docs/trust-model.md`) and future verification contracts must align with this default-untrusted baseline.
+
+**Related Decisions:**
+
+`PD-001`, `D-008`, `D-009`
+
+### D-007: Repository-Neutral Multi-Model Collaboration
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+Earlier project direction (`D-005`) bound development to a single tool. Dual-Gate RDD is intended to remain universal and agent-independent across diverse tooling environments.
+
+**Decision:**
+
+Do not bind the repository or methodology to a single CLI, model, or vendor. Specific model, host, or effort preferences belong in local operator or environment configuration rather than repository decisions. All agent outputs remain subject to trust and independent verification principles (`D-006`, `D-008`).
+
+**Rationale:**
+
+Repository-neutrality preserves portability across agents and avoids encoding transient operator preferences into methodology governance.
+
+**Alternatives Considered:**
+
+- Retaining a single-tool mandate (`D-005`): rejected because it conflicts with universal applicability (`D-001`) and multi-agent portability.
+
+**Consequences:**
+
+- `D-005` is superseded and moved to Section 7.
+- Repository documentation, contracts and tests must remain tool- and vendor-neutral.
+
+**Related Decisions:**
+
+`D-001`, `D-005`, `D-006`, `D-008`
+
+### D-008: Result-First Positioning and Executable Acceptance
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+Agent workflows risk drifting into implementation-first work or claiming completion based on unverified self-reports, `exit 0`, or build success alone.
+
+**Decision:**
+
+- Define the intended outcome and executable acceptance conditions before implementation, then decompose work by outcome and verifiability.
+- Every mandatory acceptance requirement must have an executable check runnable by both Humans and Agents that does not rely on Agent memory; missing executable checks mean the requirement remains unmet and cannot be marked complete.
+- Establish the main test direction before implementation starts.
+- Acceptance evidence must relate to the actual outcome and exact artifact/revision identity; verification independence scales with risk.
+- An Agent self-report, `exit 0`, or compile/build success alone cannot establish completion.
+
+**Rationale:**
+
+Result-first decomposition and executable acceptance ensure that completion claims are grounded in reproducible evidence rather than agent assertions.
+
+**Alternatives Considered:**
+
+- Allowing narrative checklists or build-only checks for mandatory requirements: rejected because they do not prove behavioral or contractual acceptance.
+
+**Consequences:**
+
+- Implementation cannot be marked complete when mandatory executable checks are absent or unrun.
+- Acceptance evidence must bind to exact artifact and revision identity.
+
+**Related Decisions:**
+
+`D-006`, `D-007`, `D-009`, `D-010`
+
+### D-009: Human Authority and Test Integrity
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+Without explicit boundaries, agents could alter acceptance criteria, weaken existing tests to pass, or leave discovered defects only in conversational memory.
+
+**Decision:**
+
+- Agents may draft acceptance conditions.
+- Humans explicitly approve changes to the intended outcome, risk acceptance, final release decisions, and any edits to existing tests.
+- Agents must not edit, delete, weaken, skip, or rewrite existing tests without explicit Human approval.
+- Agents may add executable tests only for bugs or vulnerabilities discovered during development or testing; those findings must not remain only in Agent memory.
+
+**Rationale:**
+
+Protecting existing tests and reserving outcome, risk and release approvals for humans prevents silent regression masking and unauthorized scope changes.
+
+**Alternatives Considered:**
+
+- Allowing agents to autonomously refactor or relax failing tests during implementation: rejected because it compromises verification integrity.
+
+**Consequences:**
+
+- Any modification to existing tests requires explicit human approval.
+- Newly discovered bugs or vulnerabilities must be captured as executable tests rather than left in agent memory.
+
+**Related Decisions:**
+
+`D-006`, `D-008`, `D-010`
+
+### D-010: Composable Task Taxonomy and Verification Guidance
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+Real-world tasks often span multiple concerns (for example, user-visible behavior alongside a bug fix or configuration change) and require clear minimum verification expectations per concern.
+
+**Decision:**
+
+Tasks may combine multiple types. Each applicable task type carries its minimum verification guidance:
+
+| Task Type | Minimum Verification Guidance |
+|---|---|
+| User-visible behavior | Require at least one executable E2E user journey that follows real user use. API and unit tests may supplement E2E but cannot replace it. |
+| Bug fix | Add a regression test for each confirmed bug; it reproduces the failure before the fix and passes after. |
+| Internal refactor | Preserve external behavior; existing acceptance/E2E tests must pass unchanged. |
+| Architecture/security | Every mandatory acceptance condition has an executable check. Human review and risk approval may supplement but not replace checks. |
+| Deployment/operations | Executably validate configuration/deployment plan and relevant post-deployment health in the target or a representative environment. High-risk changes add recovery/rollback checks. |
+| Documentation/configuration | Configuration needs executable validation. Documentation acceptance includes runnable examples or automated checks. |
+
+**Rationale:**
+
+A composable taxonomy avoids rigid single-category classification while ensuring each concern receives appropriate executable verification.
+
+**Alternatives Considered:**
+
+- Enforcing mutually exclusive task categories: rejected because real engineering tasks frequently combine multiple verification needs.
+
+**Consequences:**
+
+- Multi-type tasks must satisfy the union of minimum verification guidance for all applicable types.
+- Detailed task-type risk levels and effectiveness evaluation metrics remain open.
+
+**Related Decisions:**
+
+`D-008`, `D-009`
 
 ## 5. Proposed Decisions
 
 The following items have been proposed but have not received formal approval.
-
-### PD-001: Agent Output Is Untrusted by Default
-
-**Status:** PROPOSED
-
-**Proposal:**
-
-Treat agent-generated code, tests, documentation, verification scripts, reports and self-assessments as untrusted until appropriately verified.
-
-**Reason for proposal:**
-
-An agent must not establish the correctness of its own work solely through evidence it generated and controls.
-
-**Open considerations:**
-
-- Trust boundaries.
-- Producer and verifier separation.
-- Evidence integrity.
-- Independent reproducibility.
-- Human approval authority.
-
-Related document: `docs/trust-model.md`.
 
 ### PD-002: Dual-Gate Verification Model
 
@@ -244,6 +378,7 @@ Use the following verification statuses:
 - Gate aggregation.
 - Release conditions.
 - Treatment of conflicting results.
+- Aligning `BLOCKED` usage in `skills/rdd/SKILL.md` is deferred to a follow-up Skill update.
 
 These statuses describe verification outcomes, not project decision approval.
 
@@ -253,7 +388,44 @@ No formal decisions have been recorded as REJECTED yet.
 
 ## 7. Superseded Decisions
 
-No formal decisions have been recorded as SUPERSEDED yet.
+### D-005: Development with Codex CLI
+
+**Status:** SUPERSEDED
+**Date:** 2026-12-25
+**Superseded By:** D-007
+
+**Decision:**
+
+Continue project development using Codex CLI.
+
+**Rationale:**
+
+Codex CLI will assist with repository analysis, documentation, design exploration and implementation.
+
+Its output remains subject to the project's trust and verification principles.
+
+### PD-001: Agent Output Is Untrusted by Default
+
+**Status:** SUPERSEDED
+**Superseded By:** D-006
+
+**Proposal:**
+
+Treat agent-generated code, tests, documentation, verification scripts, reports and self-assessments as untrusted until appropriately verified.
+
+**Reason for proposal:**
+
+An agent must not establish the correctness of its own work solely through evidence it generated and controls.
+
+**Open considerations:**
+
+- Trust boundaries.
+- Producer and verifier separation.
+- Evidence integrity.
+- Independent reproducibility.
+- Human approval authority.
+
+Related document: `docs/trust-model.md`.
 
 ## 8. Decision Change Process
 
