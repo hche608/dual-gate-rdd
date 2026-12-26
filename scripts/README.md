@@ -8,7 +8,10 @@ Stdlib-only Python 3 CLI that validates a JSON RDD run report against the core r
 
 ```sh
 python3 -B scripts/validate_run_report.py path/to/run_report.json
+python3 -B scripts/validate_run_report.py --json path/to/run_report.json
 ```
+
+Pass `--json` to emit `{"ok": bool, "report": "<path>", "errors": [...]}` on stdout (exit `0` when valid, `1` when invalid).
 
 Exit codes:
 

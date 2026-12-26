@@ -51,6 +51,16 @@ Example prompt: `Use rdd to fix the empty-input crash. Propose scope, risk, and 
 
 Save the result as `run_report.json` using the [portable Run Report fields](skills/rdd/SKILL.md#run-report); repository users can validate it with `python3 -B scripts/validate_run_report.py run_report.json` ([schema details](scripts/README.md#minimal-json-schema-fields)).
 
+## Recommended Optional Skills
+
+`rdd` works standalone with no external dependencies; you can optionally pair it with:
+- [`ponytail`](https://github.com/DietrichGebert/ponytail) — Verify-phase quality and anti-bloat review.
+- [`Backlog.md`](https://github.com/MrLesk/Backlog.md) — Git-native task tracking for external users without Orca.
+- `brainstorming` / `grill-me` — Plan-phase exploration ([`brainstorming`](https://github.com/obra/superpowers/tree/main/skills/brainstorming)) and assumption refinement ([`grill-me`](https://github.com/mattpocock/skills/tree/main/skills/productivity)).
+- [`systematic-debugging`](https://github.com/obra/superpowers/tree/main/skills/systematic-debugging) — Build-phase root-cause debugging before proposing fixes.
+- [`receiving-code-review`](https://github.com/obra/superpowers/tree/main/skills/receiving-code-review) — Verify-phase discipline to verify review feedback before changing code.
+- [`writing-skills`](https://github.com/obra/superpowers/tree/main/skills/writing-skills) — Authoring and testing `SKILL.md` skills themselves.
+
 ## Feedback
 
 Tried Dual-Gate RDD on a real project? Share pilot reports, friction, or false-PASS findings via [GitHub Issues](https://github.com/hche608/dual-gate-rdd/issues/new/choose).

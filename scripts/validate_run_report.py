@@ -307,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Validate a JSON RDD run report against skills/rdd/SKILL.md core requirements.",
     )
     parser.add_argument("report", type=pathlib.Path, help="Path to the JSON run report file")
+    parser.add_argument("--json", action="store_true", help="Emit validation result as JSON on stdout")
     args = parser.parse_args(argv)
 
     try:
@@ -322,6 +323,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     errors = validate_run_report(data)
+    if args.json:
+        print(json.dumps({"ok": not errors, "report": str(args.report), "errors": errors}))
+        return 1 if errors else 0
     if errors:
         for err in errors:
             print(f"ERROR: {err}", file=sys.stderr)

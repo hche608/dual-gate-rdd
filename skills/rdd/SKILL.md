@@ -50,6 +50,8 @@ Put deterministic checks in CI/scripts. Keep independent reviewers diff-only and
 
 Persist check definitions, inputs, and observations in repository/reviewable artifacts (including CI-uploaded test/coverage artifacts and PR checks; solo-maintained repos need not commit historical JSONs or `CODEOWNERS`). In fresh worktrees, install project dependencies (e.g., `npm ci` / `uv sync`) before running checks to avoid false failures. Run checks against the exact evaluated artifact and record revision/identity, runner, command, observation, status, and limitations so a Human can rerun them. Producer evidence or exit codes alone do not prove an outcome; state the evidence-independence basis and shared assumptions. Use `BLOCKED` as a plain-English escalation cue; never turn missing or conflicting evidence into acceptance.
 
+For L2/L3 claim verification, consequence-ranked findings, and State-vs-History handoff checklists, follow `references/verify.md`.
+
 ## Run report
 
 - Outcome: `approved_outcome` and `approval_provenance` (non-empty string or object of non-empty strings; no self-approval); `outcome_to_check_mapping` lists `{outcome, check|checks}` referencing check IDs.
@@ -64,5 +66,5 @@ The validator below is optional and repo-local; Skills CLI installations can use
 
 `rdd` works standalone with no external dependencies. When installed on the host, it strongly recommends pairing with:
 - **Plan**: `brainstorming` (explore alternatives) and `grill-me` (stress-test assumptions & one-way doors)
-- **Build**: `tdd` / `bdd` (optional specification and test-first techniques)
-- **Verify**: `ponytail-review` / `ponytail-audit` (quality and anti-bloat review)
+- **Build**: `tdd` / `bdd` (optional specification and test-first techniques) and `systematic-debugging` (root-cause bug fixes)
+- **Verify**: `ponytail-review` / `ponytail-audit` (quality and anti-bloat review) and `receiving-code-review` (verify review feedback before changing code)
