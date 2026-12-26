@@ -42,6 +42,7 @@ def make_valid_report() -> dict:
                 "description": "Added acceptance and validation tests",
             }
         ],
+        "task_type": "internal_refactor",
         "risk_classification": "L2",
         "risk_confirmed_by_human": True,
         "evidence_independence_basis": "Independent CLI subprocess execution against temp JSON fixtures",
@@ -105,6 +106,21 @@ class ValidateRunReportCLITests(unittest.TestCase):
                 self.assertIn("pre_fix_red_evidence", result.stderr)
                 report["pre_fix_red_evidence"] = {"command": "check", "observation": "FAIL"}
                 self.assertEqual(self._run_with_report(report).returncode, 0)
+
+    def test_omitted_or_empty_task_type_rejected(self) -> None:
+        for bad_task_type in ("", "   ", []):
+            with self.subTest(task_type=bad_task_type):
+                report = make_valid_report()
+                report["task_type"] = bad_task_type
+                result = self._run_with_report(report)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("task_type", result.stderr)
+
+        omitted = make_valid_report()
+        omitted.pop("task_type", None)
+        result = self._run_with_report(omitted)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("task_type", result.stderr)
 
     def test_unknown_task_types_rejected(self) -> None:
         for value in ("typo", ["docs", "typo"], [], {}, False, None, ["docs", 1]):

@@ -19,6 +19,13 @@ Compose applicable task-type guidance:
 
 - Keep independent reviewers read-only against the pinned commit or `git diff`; do not duplicate full CI suite runs.
 - For `L3` tasks, use an explicit diff-only adversarial review prompt checking invariants and bypasses against `git diff` to prevent accidental skips.
+  - Bare-host fallback `L3` prompt (when no reviewer skill is installed):
+    ```text
+    Review only `git diff <base>..HEAD` (read-only; do not run full CI).
+    Hunt for gate/invariant bypasses, unhandled edge cases, and silent fallbacks.
+    Verify every cited `file:line` and check observation as `confirmed`, `refuted`, or `unverifiable`.
+    Report findings by failure consequence with `file:line`, trigger/impact, and `introduced` vs `pre-existing`.
+    ```
 - Re-read every cited `file:line` and read-only check observation, marking each claim:
   - `confirmed`: directly observed in the cited file or read-only command output.
   - `refuted`: contradicted by the cited file or command output.
