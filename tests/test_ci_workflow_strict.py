@@ -15,7 +15,11 @@ WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 REQUIRED_ACTIVE_COMMANDS = [
     "python3 -B -m unittest tests/test_skill_contract.py -v",
+    "python3 -B -m unittest tests/test_skill_rules.py -v",
+    "python3 -O -B -m unittest tests/test_skill_rules.py -v",
     "python3 -B -m unittest tests/test_coordination_contract.py -v",
+    "python3 -B -m unittest tests/test_decision_log.py -v",
+    "python3 -O -B -m unittest tests/test_decision_log.py -v",
     "python3 -B -m unittest discover -s tests/dogfood -v",
     "python3 -B tests/dogfood/verify.py",
     "python3 -O -B tests/dogfood/verify.py",
@@ -652,6 +656,17 @@ class StrictCIWorkflowContractTests(unittest.TestCase):
         target = "python3 -O -B tests/dogfood/verify.py"
         self.assertIn(target, self.workflow_text)
         mutated = self.workflow_text.replace(target, "python3 -B tests/dogfood/verify.py", 1)
+        with self.assertRaises(WorkflowContractError):
+            validate_ci_workflow(mutated)
+
+    def test_rejects_missing_optimized_contract_command(self) -> None:
+        target = "python3 -O -B -m unittest tests/test_decision_log.py -v"
+        self.assertIn(target, self.workflow_text)
+        mutated = self.workflow_text.replace(
+            target,
+            "python3 -B -m unittest tests/test_decision_log.py -v",
+            1,
+        )
         with self.assertRaises(WorkflowContractError):
             validate_ci_workflow(mutated)
 
