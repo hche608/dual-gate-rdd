@@ -18,6 +18,8 @@ For a bounded task:
 3. Present the outcome and check direction to the Human. Do not begin implementation until the Human explicitly approves them. Record approval provenance in the run report.
 4. Pause for Human approval if the outcome, acceptance direction, scope, risk decision, or reserved authority changes.
 
+Before implementation starts on non-trivial or multi-part tasks, decompose work into outcome-bounded, independently verifiable units, each with its target artifact, executable acceptance check, and risk tier.
+
 ## Tests and implementation boundary
 
 Protect the full existing test surface: tests, fixtures, helpers, snapshots, and test configuration. Do not edit, delete, weaken, skip, or rewrite it without explicit Human approval for that test-surface change.
@@ -34,9 +36,30 @@ Test placement, discovery, and handoff: name the exact acceptance commands and d
 
 Map every mandatory condition to an executable check. Missing, unrunnable, inconclusive, or absent evidence means the condition is unmet. For user-facing behavior, include at least one E2E journey through the actual user path; unit and API tests may supplement it but do not replace it. If no runnable E2E path exists, report the condition as unmet or BLOCKED for Human decision.
 
+Tasks may combine multiple types; each applicable type carries its minimum verification guidance:
+
+| Task Type | Minimum Verification Guidance |
+|---|---|
+| User-visible behavior | Require at least one executable E2E user journey that follows real user use. API and unit tests may supplement E2E but cannot replace it. |
+| Bug fix | Add a regression test for each confirmed bug; it reproduces the failure before the fix and passes after. |
+| Internal refactor | Preserve external behavior; existing acceptance/E2E tests must pass unchanged. |
+| Architecture/security | Every mandatory acceptance condition has an executable check. Human review and risk approval may supplement but not replace checks. |
+| Deployment/operations | Executably validate configuration/deployment plan and relevant post-deployment health in the target or a representative environment. High-risk changes add recovery/rollback checks. |
+| Documentation/configuration | Configuration needs executable validation. Documentation acceptance includes runnable examples or automated checks. |
+
+Scale verification independence and reviewer cost to risk:
+
+- **L1 (Low risk)**: docs, comments, isolated low-impact edits — deterministic checks, CI pass, and a light diff sanity check; heavy independent multi-agent review is not required.
+- **L2 (Medium risk)**: standard features, internal refactors — CI and key-path E2E/regression checks; targeted independent review only when risk or ambiguity warrants.
+- **L3 (High risk)**: CI/gates, auth/security, data changes, architecture boundaries, or protected-test changes — mandatory independent adversarial review plus explicit Human approval.
+
+Move deterministic checks into CI/scripts (write once, run repeatedly). Keep independent reviewers diff-only and incremental without duplicating full-suite reruns already executed by CI, and parallelize CI with required review when practical.
+
+Executable check definitions, inputs, and verification observations must be persisted in repository or reviewable artifacts rather than relying on ephemeral Agent memory.
+
 Run checks against the exact artifact being evaluated. Record its revision or content identity, the runner, command, actual observation, status, and limitations. Keep the procedure runnable by a Human. Producer-generated tests or reports may contribute evidence but must not be the sole basis for acceptance. An exit code, compile/build success, test report, or agent statement alone does not prove the outcome. Explain the evidence-independence basis and any shared assumptions; different agents, tools, or gates do not establish independence by name alone.
 
-Do not introduce `PASS`, `FAIL`, `BLOCKED`, or `N/A` as project-wide gate statuses unless their meanings have been approved. Whatever labels are used for individual checks, never turn missing, conflicting, incomplete, or inconclusive evidence into acceptance. Present evidence and unresolved risks to the Human for acceptance and release decisions.
+Do not introduce `PASS`, `FAIL`, `BLOCKED`, or `N/A` as project-wide gate statuses unless their meanings have been approved. Earlier occurrences of `BLOCKED` in this draft are plain-English escalation cues only, not an approved project-wide gate status under `PD-004`. Whatever labels are used for individual checks, never turn missing, conflicting, incomplete, or inconclusive evidence into acceptance. Present evidence and unresolved risks to the Human for acceptance and release decisions.
 
 ## Run report
 
