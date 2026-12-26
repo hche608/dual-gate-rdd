@@ -1,52 +1,40 @@
 # Dual-Gate RDD
 
-A universal, polyglot, agent-independent methodology for
-specification-driven development and independent verification.
+A universal, polyglot, agent-independent methodology for result-first specification, executable acceptance, and independent verification, delivered as a portable Agent Skill.
 
-## Project Status
+## Current Baseline
 
-Early design and research stage. Architecture and skill contracts
-are not yet approved.
+- **Single Portable Skill:** [`skills/rdd/SKILL.md`](skills/rdd/SKILL.md) — result-first decomposition, L1/L2/L3 risk-scaled verification, test-surface protection, and lean token discipline.
+- **Target Hosts:** Antigravity, Codex, and Claude Code.
+- **License:** [MIT](LICENSE).
 
-## Confirmed Project Direction
+## Quick Install & Usage
 
-- Scope: Universal
-- Deliverable: Skills-only
-- Strategy: Polyglot
-- Repository: hche608/dual-gate-rdd
+Copy or symlink `skills/rdd` into your host's skills directory, then invoke the `rdd` skill:
 
-## Proposed MVP Skills
+- **Antigravity:** `~/.gemini/config/skills/rdd` (global) or `.gemini/skills/rdd` (workspace)
+- **Codex:** `~/.codex/skills/rdd` (global) or `.codex/skills/rdd` (workspace)
+- **Claude Code:** `~/.claude/skills/rdd` (global) or `.claude/skills/rdd` (workspace)
 
-1. rdd-discovery
-2. rdd-specification
-3. rdd-blackbox-verify
-4. rdd-architecture-audit
-5. rdd-remediation
-6. rdd-orchestrator
+Example (symlink from repository root):
 
-These are the proposed initial six Skills, subject to architecture review.
+```sh
+ln -s "$(pwd)/skills/rdd" ~/.codex/skills/rdd
+```
 
-## Proposed Lifecycle
+## Local Verification
 
-Discovery
-→ Specification
-→ Implementation
-→ Black-box Gate
-→ Architecture Audit Gate
-→ Remediation
-→ Release
+```sh
+python3 -B -m unittest tests/test_docs_minimal.py -v
+python3 -B tests/dogfood/verify.py
+python3 -B scripts/validate_run_report.py --help
+```
 
-## Core Principle
+## Documentation & Governance
 
-Agent-generated artifacts must not be trusted as proof of their
-own correctness. Independent, reproducible and auditable evidence
-is required for acceptance.
+- [Decision Log](docs/decision-log.md) — accepted decisions (`D-001`–`D-013`) and proposed future ideas (`PD-002`–`PD-004`: Dual-Gate verification, 6-Skill split, status vocabulary).
+- [docs/](docs/) — architecture, trust model, evidence model, skill contracts, and pilot findings.
 
-## Status Vocabulary
+## License
 
-- PASS
-- FAIL
-- BLOCKED
-- N/A
-
-See docs/ for design rationale and unresolved decisions.
+Released under the [MIT License](LICENSE).
