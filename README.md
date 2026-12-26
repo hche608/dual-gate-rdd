@@ -47,6 +47,10 @@ ln -s "$(pwd)/skills/rdd" ~/.codex/skills/rdd
 3. **E2E RED/GREEN** — Run executable checks before and after the change without weakening protected tests.
 4. **Run Report** — Review the structured Run Report (and diff-only adversarial review for `L3`).
 
+Example prompt: `Use rdd to fix the empty-input crash. Propose scope, risk, and a failing CLI regression check; wait for my approval before implementation.`
+
+Save the result as `run_report.json` using the [portable Run Report fields](skills/rdd/SKILL.md#run-report); repository users can validate it with `python3 -B scripts/validate_run_report.py run_report.json` ([schema details](scripts/README.md#minimal-json-schema-fields)).
+
 ## Feedback
 
 Tried Dual-Gate RDD on a real project? Share pilot reports, friction, or false-PASS findings via [GitHub Issues](https://github.com/hche608/dual-gate-rdd/issues/new/choose).

@@ -83,6 +83,69 @@ class ValidateRunReportCLITests(unittest.TestCase):
             report_path.write_text(json.dumps(report), encoding="utf-8")
             return run_cli(str(report_path))
 
+    def test_unknown_decision_fails_closed(self) -> None:
+        report = make_valid_report()
+        report["human_decision"] = {
+            "decision": "accepted by human", "unmet_conditions": ["Missing E2E"],
+            "blockers": ["CI red"],
+        }
+        report["checks"][0]["status"] = "failed"
+        result = self._run_with_report(report)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("human_decision.decision", result.stderr)
+
+    def test_task_type_aliases_require_red(self) -> None:
+        for value in ("User-visible behavior", "Bug fix", "user_visible_behavior",
+                      "bug_fix", "new_behavior", ["docs", "Bug fix"]):
+            with self.subTest(task_type=value):
+                report = make_valid_report()
+                report["task_type"] = value
+                result = self._run_with_report(report)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("pre_fix_red_evidence", result.stderr)
+                report["pre_fix_red_evidence"] = {"command": "check", "observation": "FAIL"}
+                self.assertEqual(self._run_with_report(report).returncode, 0)
+
+    def test_unknown_task_types_rejected(self) -> None:
+        for value in ("typo", ["docs", "typo"], [], {}, False, None, ["docs", 1]):
+            with self.subTest(task_type=value):
+                report = make_valid_report()
+                report["task_type"] = value
+                result = self._run_with_report(report)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("task_type", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_structured_provenance_traps_rejected(self) -> None:
+        for value in ({"human_approved": False}, {"self": True}, {"self": "yes"},
+                      {"reference": []}, {"reference": {}}):
+            for field in ("approval_provenance", "provenance"):
+                with self.subTest(value=value, field=field):
+                    report = make_valid_report()
+                    target = report if field == "approval_provenance" else report["human_decision"]
+                    target[field] = value
+                    result = self._run_with_report(report)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("provenance", result.stderr)
+
+    def test_malformed_risk_fails_cleanly(self) -> None:
+        for value in ([], {}):
+            with self.subTest(risk=value):
+                report = make_valid_report()
+                report["risk_classification"] = value
+                result = self._run_with_report(report)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("risk_classification", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_explicit_nonaccepted_decisions_and_structured_provenance(self) -> None:
+        for decision in ("pending", "pending_review", "rejected", "blocked"):
+            with self.subTest(decision=decision):
+                report = make_valid_report()
+                report["human_decision"]["decision"] = decision
+                report["approval_provenance"] = {"reference": "Owner approval record"}
+                self.assertEqual(self._run_with_report(report).returncode, 0)
+
     def test_valid_report_cli_passes(self) -> None:
         result = self._run_with_report(make_valid_report())
         self.assertEqual(result.returncode, 0, msg=result.stderr)

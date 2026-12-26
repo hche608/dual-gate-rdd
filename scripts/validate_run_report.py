@@ -12,9 +12,18 @@ from typing import Any
 
 ALLOWED_RISK_TIERS = frozenset({"L1", "L2", "L3"})
 ACCEPTED_DECISIONS = frozenset({"accepted", "approved", "release", "released"})
+NONACCEPTED_DECISIONS = frozenset({"pending", "pending_review", "rejected", "blocked"})
 POSITIVE_CHECK_STATUSES = frozenset({"pass", "passed", "ok", "met", "verified"})
 ALLOWED_INDEPENDENT_VERDICTS = frozenset({"pass", "passed", "pass_with_caveats", "approved"})
 FORBIDDEN_APPROVER_NAMES = frozenset({"self", "producer", "agent", "auto", "none"})
+TASK_TYPE_ALIASES = {
+    "new_behavior": "new_behavior", "user_visible_behavior": "new_behavior",
+    "bug_fix": "bug_fix", "internal_refactor": "internal_refactor",
+    "architecture_security": "architecture_security",
+    "deployment_operations": "deployment_operations",
+    "documentation_configuration": "documentation_configuration",
+    "docs": "documentation_configuration",
+}
 RED_EVIDENCE_TASK_TYPES = frozenset({"new_behavior", "bug_fix"})
 
 SELF_APPROVAL_RE = re.compile(
@@ -36,7 +45,7 @@ def _is_nonempty_str_or_obj(value: Any) -> bool:
     if isinstance(value, str):
         return bool(value.strip())
     if isinstance(value, dict):
-        return len(value) > 0 and all(_is_nonempty_str(k) and v is not None for k, v in value.items())
+        return len(value) > 0 and all(_is_nonempty_str(k) and _is_nonempty_str(v) for k, v in value.items())
     return False
 
 
@@ -44,7 +53,7 @@ def _has_self_approval(value: Any) -> bool:
     if isinstance(value, str):
         return bool(SELF_APPROVAL_RE.search(value))
     if isinstance(value, dict):
-        return any(_has_self_approval(v) for v in value.values())
+        return any(_has_self_approval(k) or _has_self_approval(v) for k, v in value.items())
     if isinstance(value, list):
         return any(_has_self_approval(v) for v in value)
     return False
@@ -58,12 +67,16 @@ def _is_valid_limitations(value: Any) -> bool:
     return False
 
 
+def _normalize_task_type(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    token = re.sub(r"[\s/-]+", "_", value.strip().lower())
+    return TASK_TYPE_ALIASES.get(token)
+
+
 def _requires_pre_fix_red_evidence(task_type: Any) -> bool:
-    if isinstance(task_type, str):
-        return task_type.strip().lower() in RED_EVIDENCE_TASK_TYPES
-    if isinstance(task_type, list):
-        return any(isinstance(t, str) and t.strip().lower() in RED_EVIDENCE_TASK_TYPES for t in task_type)
-    return False
+    values = task_type if isinstance(task_type, list) else [task_type]
+    return any(_normalize_task_type(value) in RED_EVIDENCE_TASK_TYPES for value in values)
 
 
 def _is_valid_pre_fix_red_evidence(value: Any) -> bool:
@@ -204,7 +217,7 @@ def _validate_risk_and_decision(report: dict[str, Any], errors: list[str]) -> No
     producer = producer_raw.strip().lower() if _is_nonempty_str(producer_raw) else None
 
     if risk is not None:
-        if risk not in ALLOWED_RISK_TIERS:
+        if not isinstance(risk, str) or risk not in ALLOWED_RISK_TIERS:
             errors.append("risk_classification must be one of L1, L2, L3")
         if not confirmed:
             errors.append("risk_confirmed_by_human must be true when risk_classification is set")
@@ -224,6 +237,8 @@ def _validate_risk_and_decision(report: dict[str, Any], errors: list[str]) -> No
     decision = decision_obj.get("decision")
     if not _is_nonempty_str(decision):
         errors.append("human_decision.decision must be a non-empty string")
+    elif decision.strip().lower() not in ACCEPTED_DECISIONS | NONACCEPTED_DECISIONS:
+        errors.append("human_decision.decision must be an explicit accepted, pending, rejected, or blocked token")
     unmet = decision_obj.get("unmet_conditions")
     blockers = decision_obj.get("blockers")
     if not isinstance(unmet, list) or not isinstance(blockers, list):
@@ -233,7 +248,7 @@ def _validate_risk_and_decision(report: dict[str, Any], errors: list[str]) -> No
     if isinstance(decision, str) and decision.strip().lower() in ACCEPTED_DECISIONS:
         if unmet or blockers:
             errors.append("human_decision cannot be accepted with unmet_conditions or blockers")
-        if risk not in ALLOWED_RISK_TIERS or not confirmed or not _is_nonempty_str(basis):
+        if not isinstance(risk, str) or risk not in ALLOWED_RISK_TIERS or not confirmed or not _is_nonempty_str(basis):
             errors.append("human_decision cannot be accepted without human-confirmed risk and independence basis")
 
         approved_by = decision_obj.get("approved_by")
@@ -274,6 +289,11 @@ def validate_run_report(report: Any) -> list[str]:
     if not isinstance(report, dict):
         return ["Run report root must be a JSON object"]
     errors: list[str] = []
+    if "task_type" in report:
+        task_types = report["task_type"]
+        values = task_types if isinstance(task_types, list) else [task_types]
+        if not values or any(_normalize_task_type(value) is None for value in values):
+            errors.append("task_type must contain only recognized task types")
     check_ids = _validate_checks(report, errors)
     _validate_mapping_and_artifact(report, check_ids, errors)
     _validate_changes(report, errors)

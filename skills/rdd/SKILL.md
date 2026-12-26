@@ -48,4 +48,12 @@ Persist check definitions, inputs, and observations in repository/reviewable art
 
 ## Run report
 
+- Outcome: `approved_outcome` and `approval_provenance` (non-empty string or object of non-empty strings; no self-approval); `outcome_to_check_mapping` lists `{outcome, check|checks}` referencing check IDs.
+- Artifact/checks: `artifact: {target, revision|content_identity}`; non-empty `checks` list of `{id, runner, invocation, observation, status, limitations}` with unique IDs, non-empty strings, and explicit limitations (string or non-empty string list); accepted statuses: `pass`, `passed`, `ok`, `met`, `verified`.
+- Changes/task: `implementation_changes`, `test_changes` (lists or strings; post-implementation test entries require `reason`); report `task_type` as `new_behavior`, `bug_fix`, `internal_refactor`, `architecture_security`, `deployment_operations`, or `documentation_configuration` (single token or list; table labels are aliases); accepted behavior/bug tasks require `pre_fix_red_evidence` (non-empty string or `{command, observation}`).
+- Risk: `risk_classification` (`L1`/`L2`/`L3`), `risk_confirmed_by_human: true`, `evidence_independence_basis`; unresolved non-accepted reports may instead supply `unresolved_questions`; accepted L3 needs `independent_review: {reviewer, evidence|basis|artifact, verdict}` with an independent reviewer and `pass`/`passed`/`pass_with_caveats`/`approved` verdict.
+- Decision: `human_decision: {decision, unmet_conditions, blockers}`; tokens `accepted`/`approved`/`release`/`released` require `approved_by`, `provenance`, and empty condition/blocker lists; other tokens are `pending`/`pending_review`/`rejected`/`blocked`; optional `producer` enables identity comparisons.
+
+The validator below is optional and repo-local; Skills CLI installations can use this embedded schema without sibling `scripts/` files.
+
 Validate JSON run reports with `python3 -B scripts/validate_run_report.py <report.json>` or an equivalent native validator in the target repository's own runtime.

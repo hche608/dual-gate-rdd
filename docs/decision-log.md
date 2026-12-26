@@ -248,7 +248,8 @@ Without explicit boundaries, agents could alter acceptance criteria, weaken exis
 - Agents may draft acceptance conditions.
 - Humans explicitly approve changes to the intended outcome, risk acceptance, final release decisions, and any edits to existing tests.
 - Agents must not edit, delete, weaken, skip, or rewrite existing tests without explicit Human approval.
-- Agents may add executable tests only for bugs or vulnerabilities discovered during development or testing; those findings must not remain only in Agent memory.
+- After Human approval of the outcome and test direction, Agents may author pre-implementation E2E acceptance tests for approved new behavior and must observe RED before implementation. Once implementation starts, Agent-added tests are restricted to regression checks for bugs or vulnerabilities discovered during that work; those findings must not remain only in Agent memory.
+- Owner-approved amendment (2026-12-26): align this test-authoring boundary with the portable Skill; acceptance tests must not be backfilled after implementation and presented as pre-implementation evidence.
 
 **Rationale:**
 
@@ -533,7 +534,6 @@ An agent must not silently change an accepted decision.
 |---|---|
 | README.md | Project overview and current direction |
 | AGENTS.md | Agent working rules and authority boundaries |
-| HANDOVER.md | Historical project context and migration notes |
 | docs/trust-model.md | Trust assumptions and threat model |
 | docs/architecture.md | Candidate architecture and design alternatives |
 | docs/decision-log.md | Authoritative decision history |
