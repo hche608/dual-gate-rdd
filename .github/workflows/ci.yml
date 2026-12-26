@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -38,8 +40,44 @@ jobs:
       - name: Run dogfood verifier
         run: python3 -B tests/dogfood/verify.py
 
+      - name: Run dogfood verifier (optimized mode)
+        run: python3 -O -B tests/dogfood/verify.py
+
+      - name: Run dogfood verifier tests (optimized mode)
+        run: python3 -O -B tests/dogfood/test_verify.py
+
       - name: Run CI workflow contract test
         run: python3 -B -m unittest tests/test_ci_workflow.py -v
 
+      - name: Run strict CI workflow contract test
+        run: python3 -B -m unittest tests/test_ci_workflow_strict.py -v
+
+      - name: Run strict CI workflow contract test (optimized mode)
+        run: python3 -O -B -m unittest tests/test_ci_workflow_strict.py -v
+
       - name: Check git diff formatting
-        run: git diff --check
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            if [ -z "$PR_BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+              echo "Missing PR_BASE_SHA or HEAD_SHA for pull_request diff check" >&2
+              exit 1
+            fi
+            git diff --check "$PR_BASE_SHA..$HEAD_SHA"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            if [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "$ZERO_SHA" ] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+              git diff --check "$PUSH_BEFORE_SHA..$HEAD_SHA"
+            else
+              echo "PUSH_BEFORE_SHA is empty, all-zeros (new branch push), or unavailable; checking HEAD_SHA directly"
+              git show --check --pretty=format: "$HEAD_SHA"
+            fi
+          else
+            echo "Unsupported GITHUB_EVENT_NAME for diff check: $GITHUB_EVENT_NAME" >&2
+            exit 1
+          fi
