@@ -274,6 +274,57 @@ class ValidateRunReportCLITests(unittest.TestCase):
         result2 = self._run_with_report(report2)
         self.assertEqual(result2.returncode, 1)
 
+    def test_accepted_new_behavior_or_bug_fix_requires_pre_fix_red_evidence(self) -> None:
+        for task_type in ("new_behavior", "bug_fix", ["docs", "new_behavior"], ["bug_fix"]):
+            report = make_valid_report()
+            report["task_type"] = task_type
+            result = self._run_with_report(report)
+            self.assertEqual(result.returncode, 1, msg=f"missing evidence passed for {task_type!r}")
+            self.assertIn("pre_fix_red_evidence", result.stderr)
+
+            for bad_evidence in (
+                "",
+                "   ",
+                True,
+                False,
+                {},
+                {"command": "python3 -m unittest", "observation": ""},
+                {"command": "   ", "observation": "FAILED"},
+                {"command": True, "observation": "FAILED"},
+            ):
+                bad_report = make_valid_report()
+                bad_report["task_type"] = task_type
+                bad_report["pre_fix_red_evidence"] = bad_evidence
+                bad_result = self._run_with_report(bad_report)
+                self.assertEqual(
+                    bad_result.returncode,
+                    1,
+                    msg=f"bad evidence {bad_evidence!r} passed for {task_type!r}",
+                )
+
+            for good_evidence in (
+                "python3 -B -m unittest -> 1 failed",
+                {"command": "python3 -B -m unittest", "observation": "FAIL: AssertionError"},
+            ):
+                good_report = make_valid_report()
+                good_report["task_type"] = task_type
+                good_report["pre_fix_red_evidence"] = good_evidence
+                good_result = self._run_with_report(good_report)
+                self.assertEqual(good_result.returncode, 0, msg=good_result.stderr)
+
+        refactor_report = make_valid_report()
+        refactor_report["task_type"] = "internal_refactor"
+        self.assertEqual(self._run_with_report(refactor_report).returncode, 0)
+
+        pending_report = make_valid_report()
+        pending_report["task_type"] = "new_behavior"
+        pending_report["human_decision"] = {
+            "decision": "pending_review",
+            "unmet_conditions": ["Awaiting review"],
+            "blockers": [],
+        }
+        self.assertEqual(self._run_with_report(pending_report).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

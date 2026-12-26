@@ -15,6 +15,7 @@ ACCEPTED_DECISIONS = frozenset({"accepted", "approved", "release", "released"})
 POSITIVE_CHECK_STATUSES = frozenset({"pass", "passed", "ok", "met", "verified"})
 ALLOWED_INDEPENDENT_VERDICTS = frozenset({"pass", "passed", "pass_with_caveats", "approved"})
 FORBIDDEN_APPROVER_NAMES = frozenset({"self", "producer", "agent", "auto", "none"})
+RED_EVIDENCE_TASK_TYPES = frozenset({"new_behavior", "bug_fix"})
 
 SELF_APPROVAL_RE = re.compile(
     r"(?:self[- ]approved|producer[- ]approved|agent[- ]approved|auto[- ]approved|"
@@ -54,6 +55,22 @@ def _is_valid_limitations(value: Any) -> bool:
         return bool(value.strip())
     if isinstance(value, list) and len(value) > 0:
         return all(_is_nonempty_str(item) for item in value)
+    return False
+
+
+def _requires_pre_fix_red_evidence(task_type: Any) -> bool:
+    if isinstance(task_type, str):
+        return task_type.strip().lower() in RED_EVIDENCE_TASK_TYPES
+    if isinstance(task_type, list):
+        return any(isinstance(t, str) and t.strip().lower() in RED_EVIDENCE_TASK_TYPES for t in task_type)
+    return False
+
+
+def _is_valid_pre_fix_red_evidence(value: Any) -> bool:
+    if _is_nonempty_str(value):
+        return True
+    if isinstance(value, dict):
+        return _is_nonempty_str(value.get("command")) and _is_nonempty_str(value.get("observation"))
     return False
 
 
@@ -243,6 +260,14 @@ def _validate_risk_and_decision(report: dict[str, Any], errors: list[str]) -> No
 
         if risk == "L3":
             _validate_l3_independent_review(report, basis, producer, errors)
+
+        if _requires_pre_fix_red_evidence(report.get("task_type")) and not _is_valid_pre_fix_red_evidence(
+            report.get("pre_fix_red_evidence")
+        ):
+            errors.append(
+                "accepted human_decision for new_behavior/bug_fix requires non-empty 'pre_fix_red_evidence' "
+                "(string or object with non-empty 'command' and 'observation')"
+            )
 
 
 def validate_run_report(report: Any) -> list[str]:

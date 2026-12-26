@@ -5,8 +5,6 @@ description: Draft and execute a bounded, result-first engineering workflow with
 
 # RDD
 
-> Scope: `PD-002..PD-004` remain unapproved proposals; BDD and TDD are optional techniques, not project-wide policy.
-
 ## Authority and approval
 
 The Human owns scope, acceptance, risk decisions, architecture, exceptions, and release. The Producer may recommend a result but must never self-accept, approve a specification, downgrade risk to weaken evidence, or claim ungranted approval.
@@ -46,12 +44,8 @@ Scale verification independence and reviewer cost to risk:
 
 Put deterministic checks in CI/scripts. Keep independent reviewers diff-only and incremental without duplicating CI full-suite runs, and parallelize CI with review where practical. For pure doc or Skill edits, use lightweight checks (`git diff --check` and concise diff review), batch small edits into fewer PRs, and reserve heavy TDD + adversarial review for high-risk code or gates.
 
-Persist check definitions, inputs, and observations in repository/reviewable artifacts. Run checks against the exact evaluated artifact and record revision/identity, runner, command, observation, status, and limitations so a Human can rerun them. Producer evidence or exit codes alone do not prove an outcome; state the evidence-independence basis and shared assumptions. `BLOCKED` here is a plain-English escalation cue, not an approved `PD-004` project-wide gate status (`PD-004` remains `PROPOSED`); never turn missing or conflicting evidence into acceptance.
+Persist check definitions, inputs, and observations in repository/reviewable artifacts. Run checks against the exact evaluated artifact and record revision/identity, runner, command, observation, status, and limitations so a Human can rerun them. Producer evidence or exit codes alone do not prove an outcome; state the evidence-independence basis and shared assumptions. Use `BLOCKED` as a plain-English escalation cue; never turn missing or conflicting evidence into acceptance.
 
 ## Run report
 
-Record (and validate JSON reports with `python3 -B scripts/validate_run_report.py <report.json>`):
-- Approved outcome, approval provenance, and outcome-to-check mapping.
-- Evaluated artifact/revision and each check's runner, command, observation, status, and limitations.
-- Implementation and test changes (including rationale for any post-implementation regression check).
-- Human-confirmed risk tier (`L1`/`L2`/`L3`), evidence-independence basis (or open questions), acceptance/release decisions, and unmet conditions or blockers.
+Validate JSON run reports with `python3 -B scripts/validate_run_report.py <report.json>`.
