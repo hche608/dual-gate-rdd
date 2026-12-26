@@ -15,7 +15,14 @@ Use this playbook during **Phase 1: Plan** for non-trivial, multi-part, or ambig
 - Surface and stress-test **one-way doors** (irreversible schema/data changes, public API breaks, security/gate edits, destructive operations).
 - If `brainstorming` or `grill-me` skills are installed on the host, use them to explore alternatives and pressure-test assumptions before locking the plan.
 
-## 3. Decision-complete plan checklist
+## 3. Risk tiers (`L1` / `L2` / `L3`)
+
+Scale verification independence and reviewer cost to risk:
+- **L1 (Low risk)**: docs, comments, isolated low-impact edits — deterministic checks, CI pass, light diff sanity check; no heavy multi-agent review.
+- **L2 (Medium risk)**: standard features, internal refactors — CI and key-path E2E/regression checks; targeted independent review only when risk/ambiguity warrants.
+- **L3 (High risk)**: CI/gates, auth/security, data changes, architecture boundaries, protected-test changes — mandatory independent adversarial review plus explicit Human approval.
+
+## 4. Decision-complete plan checklist
 
 Before requesting approval, ensure the plan specifies:
 - **Goal**: concrete, verifiable end state.
@@ -26,7 +33,7 @@ Before requesting approval, ensure the plan specifies:
   - Risk tier (`L1`, `L2`, or `L3`)
   - Exact executable acceptance command and pass/fail rule (plus discovery path)
 
-## 4. Optional L2/L3 independent plan critique
+## 5. Optional L2/L3 independent plan critique
 
 - For `L2` (when ambiguity/risk warrants) or `L3` (high-risk) tasks, run an optional read-only independent critique of the plan before implementation:
   - Check direction, missing edge cases, testability, and hidden one-way doors.

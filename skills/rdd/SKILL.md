@@ -5,18 +5,18 @@ description: Draft and execute a bounded, result-first engineering workflow (Pla
 
 # RDD
 
+Human owns scope, acceptance, risk decisions, architecture, exceptions, and release. The Producer may recommend a result, but must never self-accept, approve a specification, downgrade risk to weaken evidence, or claim ungranted approval.
+
 ## Phase 1: Plan
 
-The Human owns scope, acceptance, risk decisions, architecture, exceptions, and release. The Producer may recommend a result but must never self-accept, approve a specification, downgrade risk to weaken evidence, or claim ungranted approval.
-
-1. **Explore**: Run read-only exploration first; separate confirmed requirements, assumptions, proposals, and open questions.
-2. **Clarify**: When ambiguous, ask the Human item-by-item with options (marking one recommended) rather than guessing; flag one-way doors (irreversible actions).
-3. **Decompose**: Bind every mandatory outcome/constraint to an observable check (artifact, command, expected output, pass/fail rule). For non-trivial work, decompose into outcome-bounded units with target artifact, executable check, and risk tier (`L1`/`L2`/`L3`), following `references/planning.md`.
-4. **Approve**: Present outcome, scope, and check direction to the Human and wait for explicit approval before writes (use two-phase read-only-first when the host lacks write isolation); pause for re-approval if outcome, scope, risk, or reserved authority changes.
+1. **Explore**: Inspect read-only first; separate confirmed requirements, assumptions, proposals, and open questions.
+2. **Clarify**: When ambiguous, ask the Human item-by-item with options (marking one recommended) instead of guessing; flag one-way doors (irreversible actions).
+3. **Decompose**: Bind every mandatory outcome/constraint to an observable check (artifact, command, expected output, pass/fail rule) and assign risk tier (`L1`/`L2`/`L3`). For non-trivial, multi-part, or ambiguous tasks, follow `references/planning.md`.
+4. **Approve**: Present outcome, scope, and check direction to the Human and wait for explicit approval before writes (use two-phase read-only-first when the host lacks write isolation); re-approve if outcome, scope, risk, or reserved authority changes.
 
 ## Phase 2: Build
 
-Execute approved work units within the declared boundary; treat `## Tests and implementation boundary` as a hard gate before and during implementation.
+Execute approved units within the declared boundary; treat `## Tests and implementation boundary` as a hard gate before and during implementation.
 
 ## Tests and implementation boundary
 
@@ -30,41 +30,21 @@ Test placement, discovery, and handoff: name the exact acceptance commands and d
 
 ## Phase 3: Verify
 
-Every mandatory condition requires an executable check; missing, unrunnable, or inconclusive evidence leaves it unmet. Compose applicable task-type guidance:
+Every mandatory condition requires an executable check; missing, unrunnable, or inconclusive evidence leaves it unmet.
 
-| Task Type | Minimum Verification Guidance |
-|---|---|
-| User-visible behavior | At least one executable E2E user journey through the real user path (API/unit tests supplement, never replace); if none is runnable, mark `BLOCKED`. |
-| Bug fix | Regression test per confirmed bug: fails pre-fix, passes post-fix. |
-| Internal refactor | Preserve external behavior; existing acceptance/E2E tests pass unchanged. |
-| Architecture/security | Executable check per mandatory acceptance condition; Human review/risk approval supplements, never replaces. |
-| Deployment/operations | Executably validate config/deployment plan and post-deployment health in target/representative env; high-risk adds rollback checks. |
-| Documentation/configuration | Configuration needs executable validation; documentation needs runnable examples or automated checks. |
-
-Scale verification independence and reviewer cost to risk:
-- **L1 (Low risk)**: docs, comments, isolated low-impact edits — deterministic checks, CI pass, light diff sanity check; no heavy multi-agent review.
-- **L2 (Medium risk)**: standard features, internal refactors — CI and key-path E2E/regression checks; targeted independent review only when risk/ambiguity warrants.
-- **L3 (High risk)**: CI/gates, auth/security, data changes, architecture boundaries, protected-test changes — mandatory independent adversarial review plus explicit Human approval.
-
-Put deterministic checks in CI/scripts. Keep independent reviewers diff-only and incremental without duplicating CI full-suite runs, and parallelize CI with review where practical; for L3 tasks, use an explicit diff-only adversarial review prompt checking invariants and bypasses against `git diff` to prevent accidental skips. For pure doc or Skill edits, use lightweight checks (`git diff --check` and concise diff review), batch small edits into fewer PRs, and reserve heavy TDD + adversarial review for high-risk code or gates.
-
-Persist check definitions, inputs, and observations in repository/reviewable artifacts (including CI-uploaded test/coverage artifacts and PR checks; solo-maintained repos need not commit historical JSONs or `CODEOWNERS`). In fresh worktrees, install project dependencies (e.g., `npm ci` / `uv sync`) before running checks to avoid false failures. Run checks against the exact evaluated artifact and record revision/identity, runner, command, observation, status, and limitations so a Human can rerun them. Producer evidence or exit codes alone do not prove an outcome; state the evidence-independence basis and shared assumptions. Use `BLOCKED` as a plain-English escalation cue; never turn missing or conflicting evidence into acceptance.
-
-For L2/L3 claim verification, consequence-ranked findings, and State-vs-History handoff checklists, follow `references/verify.md`.
+- **Match check to task type and risk**: Apply the task-type minimum checks and `L1`/`L2`/`L3` independence rules in `references/verify.md` (and `references/planning.md` for tier definitions).
+- **Lean CI & diff-only review**: Put deterministic checks in CI/scripts. Keep independent reviewers diff-only and read-only without duplicating full CI runs; for pure doc/Skill edits use lightweight checks (`git diff --check` + concise diff review) and reserve heavy TDD + adversarial review for high-risk code or gates.
+- **Record & escalate honestly**: Install dependencies in fresh worktrees before running checks. Run checks against the exact evaluated artifact and record revision, runner, command, observation, status, and limitations. Producer evidence or exit codes alone do not prove an outcome. Use `BLOCKED` as a plain-English escalation cue (`PD-004` remains `PROPOSED`); never turn missing or conflicting evidence into acceptance.
+- **L2/L3 reviews & handoffs**: Follow `references/verify.md` for claim verification, consequence-ranked findings, and State-vs-History handoffs.
 
 ## Run report
 
-- Outcome: `approved_outcome` and `approval_provenance` (non-empty string or object of non-empty strings; no self-approval); `outcome_to_check_mapping` lists `{outcome, check|checks}` referencing check IDs.
-- Artifact/checks: `artifact: {target, revision|content_identity}`; non-empty `checks` list of `{id, runner, invocation, observation, status, limitations}` with unique IDs, non-empty strings, and explicit limitations (string or non-empty string list); accepted statuses: `pass`, `passed`, `ok`, `met`, `verified`.
-- Changes/task: `implementation_changes`, `test_changes` (lists or strings; post-implementation test entries require `reason`); report `task_type` as `new_behavior`, `bug_fix`, `internal_refactor`, `architecture_security`, `deployment_operations`, or `documentation_configuration` (single token or list; table labels are aliases); accepted behavior/bug tasks require `pre_fix_red_evidence` (non-empty string or `{command, observation}`).
-- Risk: `risk_classification` (`L1`/`L2`/`L3`), `risk_confirmed_by_human: true`, `evidence_independence_basis`; unresolved non-accepted reports may instead supply `unresolved_questions`; accepted L3 needs `independent_review: {reviewer, evidence|basis|artifact, verdict}` with an independent reviewer and `pass`/`passed`/`pass_with_caveats`/`approved` verdict.
-- Decision: `human_decision: {decision, unmet_conditions, blockers}`; tokens `accepted`/`approved`/`release`/`released` require `approved_by`, `provenance`, and empty condition/blocker lists; other tokens are `pending`/`pending_review`/`rejected`/`blocked`; optional `producer` enables identity comparisons.
-
-The validator below is optional and repo-local; Skills CLI installations can use this embedded schema without sibling `scripts/` files. Validate JSON run reports with `python3 -B scripts/validate_run_report.py <report.json>` or an equivalent native validator in the target repository's own runtime.
+Record `approved_outcome`, `approval_provenance`, `outcome_to_check_mapping`, `artifact`, `checks`, `implementation_changes`, `test_changes`, `task_type`, `risk_classification`, and `human_decision` per `references/verify.md#run-report`.
+Optional repo-local validation: `python3 -B scripts/validate_run_report.py <report.json>` (or an equivalent native validator).
 
 ## Recommended Skill Adapters
 
-`rdd` works standalone with no external dependencies. When installed on the host, it strongly recommends pairing with:
-- **Plan**: `brainstorming` (explore alternatives) and `grill-me` (stress-test assumptions & one-way doors)
-- **Build**: `tdd` / `bdd` (optional specification and test-first techniques) and `systematic-debugging` (root-cause bug fixes)
-- **Verify**: `ponytail-review` / `ponytail-audit` (quality and anti-bloat review) and `receiving-code-review` (verify review feedback before changing code)
+`rdd` works standalone. When installed on the host, pair with:
+- **Plan**: `brainstorming` (alternatives), `grill-me` (assumptions & one-way doors)
+- **Build**: `tdd` / `bdd` (test-first), `systematic-debugging` (root-cause fixes)
+- **Verify**: `ponytail-review` / `ponytail-audit` (quality/anti-bloat), `receiving-code-review` (verify feedback before editing)
