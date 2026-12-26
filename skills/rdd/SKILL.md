@@ -1,18 +1,22 @@
 ---
 name: rdd
-description: Draft and execute a bounded, result-first engineering workflow with explicit human approval, executable acceptance checks, and traceable verification evidence. Use when planning or delivering features, bug fixes, refactors, CI/security, operations, or doc/config tasks that require explicit human approval, executable acceptance checks, and traceable evidence.
+description: Draft and execute a bounded, result-first engineering workflow (Plan -> Build -> Verify) with explicit human approval, executable acceptance checks, and traceable verification evidence. Use when planning or delivering features, bug fixes, refactors, CI/security, operations, or doc/config tasks that require explicit human approval, executable acceptance checks, and traceable evidence.
 ---
 
 # RDD
 
-## Authority and approval
+## Phase 1: Plan
 
 The Human owns scope, acceptance, risk decisions, architecture, exceptions, and release. The Producer may recommend a result but must never self-accept, approve a specification, downgrade risk to weaken evidence, or claim ungranted approval.
 
-1. **Frame**: Restate the outcome; separate confirmed requirements, assumptions, proposals, and open questions.
-2. **Map**: Bind every mandatory outcome/constraint to an observable check (artifact, setup, command, expected output, pass/fail rule). For non-trivial/multi-part work, decompose into outcome-bounded, independently verifiable units with target artifact, check, and risk tier.
-3. **Approve**: Present outcome and check direction to the Human and wait for explicit approval before implementing; record approval provenance. When the host lacks write isolation, run read-only planning first and unlock writes only after approval.
-4. **Pause**: Stop for Human re-approval if outcome, acceptance direction, scope, risk, or reserved authority changes.
+1. **Explore**: Run read-only exploration first; separate confirmed requirements, assumptions, proposals, and open questions.
+2. **Clarify**: When ambiguous, ask the Human item-by-item with options (marking one recommended) rather than guessing; flag one-way doors (irreversible actions).
+3. **Decompose**: Bind every mandatory outcome/constraint to an observable check (artifact, command, expected output, pass/fail rule). For non-trivial work, decompose into outcome-bounded units with target artifact, executable check, and risk tier (`L1`/`L2`/`L3`), following `references/planning.md`.
+4. **Approve**: Present outcome, scope, and check direction to the Human and wait for explicit approval before writes (use two-phase read-only-first when the host lacks write isolation); pause for re-approval if outcome, scope, risk, or reserved authority changes.
+
+## Phase 2: Build
+
+Execute approved work units within the declared boundary; treat `## Tests and implementation boundary` as a hard gate before and during implementation.
 
 ## Tests and implementation boundary
 
@@ -24,7 +28,7 @@ For new behavior features: (1) define and obtain Human approval for the executab
 
 Test placement, discovery, and handoff: name the exact acceptance commands and discovery paths before implementation, confirming each required check is actually included without mutating protected directories (for example, `python3 -B`). Declare protected files and the single writer for the worktree, and keep reviewers read-only against a pinned commit. When discovery or scope conflicts, go `BLOCKED` with Human escalation rather than moving tests or editing protected files.
 
-## Verification and evidence
+## Phase 3: Verify
 
 Every mandatory condition requires an executable check; missing, unrunnable, or inconclusive evidence leaves it unmet. Compose applicable task-type guidance:
 
@@ -54,6 +58,11 @@ Persist check definitions, inputs, and observations in repository/reviewable art
 - Risk: `risk_classification` (`L1`/`L2`/`L3`), `risk_confirmed_by_human: true`, `evidence_independence_basis`; unresolved non-accepted reports may instead supply `unresolved_questions`; accepted L3 needs `independent_review: {reviewer, evidence|basis|artifact, verdict}` with an independent reviewer and `pass`/`passed`/`pass_with_caveats`/`approved` verdict.
 - Decision: `human_decision: {decision, unmet_conditions, blockers}`; tokens `accepted`/`approved`/`release`/`released` require `approved_by`, `provenance`, and empty condition/blocker lists; other tokens are `pending`/`pending_review`/`rejected`/`blocked`; optional `producer` enables identity comparisons.
 
-The validator below is optional and repo-local; Skills CLI installations can use this embedded schema without sibling `scripts/` files.
+The validator below is optional and repo-local; Skills CLI installations can use this embedded schema without sibling `scripts/` files. Validate JSON run reports with `python3 -B scripts/validate_run_report.py <report.json>` or an equivalent native validator in the target repository's own runtime.
 
-Validate JSON run reports with `python3 -B scripts/validate_run_report.py <report.json>` or an equivalent native validator in the target repository's own runtime.
+## Recommended Skill Adapters
+
+`rdd` works standalone with no external dependencies. When installed on the host, it strongly recommends pairing with:
+- **Plan**: `brainstorming` (explore alternatives) and `grill-me` (stress-test assumptions & one-way doors)
+- **Build**: `tdd` / `bdd` (optional specification and test-first techniques)
+- **Verify**: `ponytail-review` / `ponytail-audit` (quality and anti-bloat review)
