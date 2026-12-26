@@ -338,6 +338,60 @@ Proportional verification preserves trust and gate rigor where risk is high whil
 
 `D-007`, `D-008`, `D-010`
 
+### D-012: Single-Skill Baseline
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+The project needs a shippable initial release without premature multi-skill fragmentation or mandatory heavyweight gate overhead.
+
+**Decision:**
+
+Keep a single portable Skill at `skills/rdd/SKILL.md` for the initial release. Defer the 6-Skill split (`PD-003` remains `PROPOSED`) and mandatory Dual-Gate enforcement (`PD-002` remains `PROPOSED`, using L1/L2/L3 risk-scaled verification instead). `PD-004` remains `PROPOSED`.
+
+**Rationale:**
+
+A single portable Skill minimizes maintenance and token overhead while delivering result-first, risk-scaled verification immediately.
+
+**Consequences:**
+
+- Initial release ships `skills/rdd/SKILL.md` as the sole Skill entry point.
+- `PD-002`, `PD-003`, and `PD-004` remain `PROPOSED` until explicitly promoted.
+
+**Related Decisions:**
+
+`D-002`, `D-011`, `PD-002`, `PD-003`, `PD-004`
+
+### D-013: Open-Source Release Baseline
+
+**Status:** ACCEPTED
+**Date:** 2026-12-26
+**Decision Authority:** Explicit human approval
+
+**Context:**
+
+Preparing the repository for public open-source release requires an explicit license and clear initial host compatibility targets.
+
+**Decision:**
+
+Release the repository under the MIT License, targeting Antigravity, Codex, and Claude Code as initial hosts via the portable `skills/rdd/SKILL.md` Skill.
+
+**Rationale:**
+
+MIT licensing enables broad adoption, and targeting standard Skill directories across these three hosts validates portability without binding the methodology (`D-007`).
+
+**Consequences:**
+
+- `LICENSE` (MIT) and `README.md` install instructions support Antigravity, Codex, and Claude Code.
+- Core Skill and governance remain vendor-neutral per `D-007`.
+
+**Related Decisions:**
+
+`D-001`, `D-002`, `D-007`, `D-012`
+
 ## 5. Proposed Decisions
 
 The following items have been proposed but have not received formal approval.
